@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bar %}
+{% block title %}Potjes{% endblock %}
+{% block actions %}<a class="btn small" href="loondag">💼 Loondag</a>{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="row">
+    <div><div class="small muted">Spaarrekening</div><div class="mid num">{{ savings|euro0 }}</div></div>
+    <div class="right"><div class="small muted">Niet toegewezen</div><div class="mid num {{ 'bad' if pp.unassigned < 0 else '' }}">{{ pp.unassigned|euro0 }}</div></div>
+  </div>
+  {% if pp.unassigned < 0 %}<p class="small bad" style="margin-bottom: 0">Je potjes bevatten meer dan er op je spaarrekening staat.</p>{% endif %}
+</section>
+
+{% for pt in pp.rows %}
+<section class="card">
+  <div class="row">
+    <div class="item grow"><span class="ico">{{ pt.icon or '🐷' }}</span>
+      <div class="grow"><h3 style="margin: 0">{{ pt.name }}</h3>
+        <div class="small muted">
+          {% if pt.bucket == 'vast' %}Vaste reserve · {{ pt.need|euro0 }}/maand
+          {% elif pt.done %}Doel bereikt 🎉
+          {% elif pt.target_date %}Tegen {{ pt.target_date|nicedatey }} · {{ pt.need|euro0 }}/maand
+          {% else %}Prioriteit {{ pt.priority }}{% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="right"><div class="mid num">{{ pt.balance|euro0 }}</div>{% if pt.target_cents %}<div class="small muted num">van {{ pt.target_cents|euro0 }}</div>{% endif %}</div>
+  </div>
+  {% if pt.target_cents %}{{ bar(pt.pct, 'good' if pt.done else '') }}{% endif %}
+  <details style="margin-top: 8px">
+    <summary class="small">Geld bijzetten, afhalen of verplaatsen</summary>
+    <form method="post" action="potjes/{{ pt.id }}/beweging">
+      <div class="fields">
+        <div><label>Bedrag</label><input type="text" inputmode="decimal" name="amount" required placeholder="0,00"></div>
+        <div><label>Actie</label>
+          <select name="richting"><option value="toewijzen">Toewijzen (bestaand spaargeld)</option><option value="in">Bijzetten (nieuwe storting)</option><option value="uit">Afhalen / uitgegeven</option><option value="naar">Verplaatsen naar…</option></select></div>
+        <div><label>Naar potje</label>
+          <select name="naar"><option value="">—</option>{% for o in pp.rows if o.id != pt.id %}<option value="{{ o.id }}">{{ o.icon }} {{ o.name }}</option>{% endfor %}</select></div>
+        <div><label>Notitie</label><input type="text" name="note"></div>
+      </div>
+      <button class="ghost block">Uitvoeren</button>
+    </form>
+    <div class="row" style="margin-top: 8px">
+      <a class="small" href="potjes?edit={{ pt.id }}#bewerk">Bewerken</a>
+      <form method="post" action="potjes/{{ pt.id }}/archiveer" class="inline" data-confirm="Potje '{{ pt.name }}' archiveren?"><button class="danger small">Archiveren</button></form>
+    </div>
+  </details>
+</section>
+{% endfor %}
+
+<section class="card" id="bewerk">
+  <h2>{{ 'Potje bewerken' if pot else 'Nieuw potje' }}</h2>
+  <form method="post" action="potjes">
+    <input type="hidden" name="pot_id" value="{{ pot.id if pot else '' }}">
+    <div class="fields">
+      <div class="full"><label>Naam</label><input type="text" name="name" required value="{{ pot.name if pot else '' }}" placeholder="bv. Reis zomer"></div>
+      <div><label>Icoon (emoji)</label><input type="text" name="icon" value="{{ pot.icon if pot else '' }}" placeholder="✈️"></div>
+      <div><label>Prioriteit (1 = eerst)</label><input type="number" name="priority" min="1" max="99" value="{{ pot.priority if pot else 50 }}"></div>
+      <div><label>Doelbedrag</label><input type="text" inputmode="decimal" name="target" value="{{ pot.target_cents|plain if pot else '' }}"></div>
+      <div><label>Tegen datum</label><input type="date" name="target_date" value="{{ pot.target_date or '' if pot else '' }}"></div>
+      <div><label>Vast bedrag/maand <span class="muted">(optioneel)</span></label><input type="text" inputmode="decimal" name="monthly" value="{{ pot.monthly_cents|plain if pot else '' }}"></div>
+      <div><label>Type</label>
+        <select name="bucket">
+          <option value="doelen" {{ 'selected' if pot and pot.bucket == 'doelen' }}>Spaardoel</option>
+          <option value="vast" {{ 'selected' if pot and pot.bucket == 'vast' }}>Vaste reserve (bv. jaarlijkse kosten)</option>
+        </select></div>
+    </div>
+    <button class="block">Opslaan</button>
+  </form>
+</section>
+
+{% if moves %}
+<section class="card">
+  <h2>Recente bewegingen</h2>
+  <ul class="list">
+  {% for m in moves %}
+    <li class="item">
+      <span class="ico">{{ m.icon or '🐷' }}</span>
+      <span class="grow small"><b>{{ m.name }}</b><br><span class="muted">{{ m.date|nicedatey }}{% if m.note %} · {{ m.note }}{% endif %}</span></span>
+      <span class="num small {{ 'good' if m.amount_cents > 0 else '' }}">{{ m.amount_cents|euros }}</span>
+      {% if not m.transaction_id %}<form method="post" action="potjes/beweging/{{ m.id }}/verwijder" class="inline" data-confirm="Beweging verwijderen?"><button class="danger" title="Verwijderen">✕</button></form>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

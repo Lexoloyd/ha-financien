@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bar %}
+{% block title %}Loondag{% endblock %}
+{% block actions %}<a class="btn ghost small" href="potjes">Potjes</a>{% endblock %}
+{% block content %}
+<p class="small muted" style="margin: 0 4px 12px">Periode {{ p.label }}. Elke maand: loon binnen → verdelen → klaar.</p>
+
+<section class="card">
+  <h2>1 · Overschrijvingen deze periode</h2>
+  {% if checklist %}
+  <div class="stack">
+  {% for c in checklist %}
+    <div class="check-item {{ 'done' if c.done else '' }}">
+      <span class="tick">{{ '✓' if c.done else '' }}</span>
+      <span class="grow">{{ c.icon }} {{ c.label }}</span>
+      <span class="num small">{{ c.actual|euro }} <span class="muted">/ {{ c.expected|euro }}</span></span>
+    </div>
+  {% endfor %}
+  </div>
+  <p class="small muted" style="margin-bottom: 0">Wordt automatisch afgevinkt zodra de overschrijving op je rekening staat.</p>
+  {% else %}
+  <p class="small muted">Vul hieronder je loonverdeling in.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>2 · Verdeel over je potjes</h2>
+  {% if pp.rows %}
+  <form method="post" action="loondag/verdeel">
+    <table>
+      <tr><th>Potje</th><th class="right">Nodig</th><th class="right" style="width: 110px">Nu</th></tr>
+      {% for r in pp.rows %}
+      <tr>
+        <td>{{ r.icon }} {{ r.name }}
+          <div class="small muted">
+            {% if r.done %}doel bereikt ✓
+            {% elif r.added_this_period %}al {{ r.added_this_period|euro0 }} deze periode
+            {% elif r.bucket == 'vast' %}vaste reserve{% elif r.target_date %}tegen {{ r.target_date|nicedatey }}{% endif %}
+          </div>
+        </td>
+        <td class="right num small">{{ r.need|euro0 }}</td>
+        <td><input type="text" inputmode="decimal" name="pot_{{ r.id }}" value="{{ r.todo|plain if r.todo else '' }}" placeholder="0"></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% if pp.shortfall > 0 %}
+    <p class="small warn">Je doelen vragen samen {{ pp.shortfall|euro0 }} per maand meer dan je doelenbudget ({{ pp.doelen_budget|euro0 }}). De potjes met de hoogste prioriteit krijgen eerst.</p>
+    {% endif %}
+    <p class="small muted">Op je spaarrekening is {{ pp.unassigned|euro }} nog niet aan een potje toegewezen.</p>
+    <button class="block">Verdeel</button>
+  </form>
+  {% else %}
+  <p class="small muted">Nog geen potjes. <a href="potjes">Maak er een aan</a>.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>3 · Je loonverdeling</h2>
+  <form method="post" action="loondag/plan">
+    <label>Netto loon (+ uitkeringen)</label>
+    <input type="text" inputmode="decimal" name="salary" value="{{ plan.salary|plain }}">
+    <table style="margin-top: 12px">
+      <tr><th>Potje</th><th class="right">%</th><th class="right" style="width: 120px">Bedrag</th></tr>
+      {% set rows = [
+        ('bijdrage', '🏠 Bijdrage gezamenlijke rekening'),
+        ('eigenvast', '🔁 Eigen vaste kosten'),
+        ('kids', '👧 Sparen kids'),
+        ('doelen', '🎯 Spaardoelen'),
+        ('beleggen', '📈 Beleggen'),
+        ('guiltfree', '😊 Guilt-free spending'),
+      ] %}
+      {% for key, label in rows %}
+      <tr>
+        <td>{{ label }}</td>
+        <td class="right small muted num">{{ ((100 * plan[key] / plan.salary)|round(1)) if plan.salary else '–' }}</td>
+        <td><input type="text" inputmode="decimal" name="{{ key }}" value="{{ plan[key]|plain }}"></td>
+      </tr>
+      {% if key == 'eigenvast' and plan.reserve %}
+      <tr><td>🗓️ Reserve jaarlijkse kosten <div class="small muted">uit je potjes met type 'vaste reserve'</div></td>
+        <td class="right small muted num">{{ ((100 * plan.reserve / plan.salary)|round(1)) if plan.salary else '–' }}</td>
+        <td class="right num">{{ plan.reserve|euro }}</td></tr>
+      {% endif %}
+      {% endfor %}
+      <tr><td><b>Nog te verdelen</b></td><td></td>
+        <td class="right num {{ 'bad' if plan.unallocated < 0 else ('warn' if plan.unallocated > 0 else 'good') }}"><b>{{ plan.unallocated|euro }}</b></td></tr>
+    </table>
+    <button class="block">Opslaan</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,3 @@
+{% macro bar(pct, cls="", marker=None) -%}
+  <div class="bar {{ cls }}"><span style="width: {{ [pct, 100]|min if pct and pct > 0 else 0 }}%"></span>{% if marker is not none %}<i style="left: {{ marker }}%"></i>{% endif %}</div>
+  {%- endmacro %}

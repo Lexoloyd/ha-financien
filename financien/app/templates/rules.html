@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Regels{% endblock %}
+{% block content %}
+<div class="seg">
+  <a href="instellingen">Algemeen</a>
+  <a href="instellingen/categorieen">Categorieën & budgetten</a>
+  <a href="instellingen/regels" class="on">Regels</a>
+  <a href="loondag">Loondag</a>
+</div>
+<section class="card">
+  <h2>Nieuwe regel</h2>
+  <form method="post" action="instellingen/regels">
+    <div class="fields">
+      <div><label>Als</label><select name="field"><option value="tekst">naam/omschrijving bevat</option><option value="iban">rekeningnummer is</option></select></div>
+      <div><label>Tekst</label><input type="text" name="pattern" required></div>
+      <div><label>Richting</label><select name="sign"><option value="alle">in en uit</option><option value="uit">uitgaven</option><option value="in">inkomsten</option></select></div>
+      <div><label>Dan categorie</label>
+        <select name="category_id" required>{% for label, cats in groups %}{% if cats %}<optgroup label="{{ label }}">{% for c in cats %}<option value="{{ c.id }}">{{ c.icon }} {{ c.name }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select></div>
+    </div>
+    <button class="block">Toevoegen</button>
+  </form>
+  <form method="post" action="instellingen/hercategoriseer" style="margin-top: 8px" data-confirm="Alle automatisch gecategoriseerde transacties opnieuw door de regels halen? Manuele keuzes blijven behouden.">
+    <button class="ghost block">Alles opnieuw categoriseren</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Eigen en ingebouwde regels</h2>
+  <p class="small muted" style="margin-top: 0">Eigen regels gaan voor. Overschrijvingen tussen je eigen rekeningen en met je partner worden automatisch herkend.</p>
+  <table>
+    <tr><th>Als</th><th>Dan</th><th></th></tr>
+    {% for r in rules %}
+    <tr>
+      <td class="small">{% if r.field == 'iban' %}IBAN {% endif %}<code>{{ r.pattern }}</code>{% if r.sign != 'alle' %} <span class="pill">{{ r.sign }}</span>{% endif %}{% if r.builtin %} <span class="pill">standaard</span>{% endif %}</td>
+      <td class="small">{{ r.icon }} {{ r.cat_name }}</td>
+      <td class="right"><form method="post" action="instellingen/regels/{{ r.id }}/verwijder" class="inline"><button class="danger" title="Verwijderen">✕</button></form></td>
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+{% endblock %}

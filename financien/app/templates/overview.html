@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bar %}
+{% block title %}Overzicht{% endblock %}
+{% block actions %}
+<form method="post" action="bank/sync?terug=" class="inline"><button class="ghost small" title="Nu synchroniseren">↻</button></form>
+{% endblock %}
+{% block content %}
+
+{% if not has_accounts %}
+<div class="card notice info">
+  <h3>Welkom 👋</h3>
+  <p class="small">Koppel eerst je bank en laad je startbestand in via <a href="instellingen">Meer → Instellingen</a>.</p>
+</div>
+{% endif %}
+{% if consent and consent.days_left <= 14 %}
+<div class="card notice">
+  <h3>Bankkoppeling vernieuwen</h3>
+  <p class="small">Je toestemming bij {{ consent.bank }} verloopt over {{ [consent.days_left, 0]|max }} dagen ({{ consent.valid_until|nicedatey }}).</p>
+  <form method="post" action="bank/koppel"><button class="small">Nu vernieuwen</button></form>
+</div>
+{% endif %}
+{% if uncategorized %}
+<a class="card row notice info" href="transacties?filter=nieuw" style="color: inherit">
+  <span>🏷️ <b>{{ uncategorized }}</b> transactie(s) nog te categoriseren</span><span class="muted">›</span>
+</a>
+{% endif %}
+
+<div class="period">
+  <a href="?periode={{ prev }}" aria-label="Vorige periode">‹</a>
+  <span>{{ p.label }}</span>
+  {% if not is_current %}<a href="?periode={{ next }}" aria-label="Volgende periode">›</a>{% else %}<span style="width: 36px"></span>{% endif %}
+</div>
+
+<section class="card">
+  <h2>Guilt-free spending</h2>
+  {% if gf.budget > 0 %}
+  <div class="row">
+    <div>
+      <div class="big num {{ 'bad' if gf.remaining < 0 else '' }}">{{ gf.remaining|euro }}</div>
+      <div class="muted small">over van {{ gf.budget|euro }}</div>
+    </div>
+    {% if is_current %}
+    <div class="right small">
+      <div><b>{{ gf.days_left }}</b> dagen te gaan</div>
+      {% if gf.per_day > 0 %}<div class="muted">± {{ gf.per_day|euro }} per dag</div>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {{ bar(gf.pct, 'bad' if gf.remaining < 0 else ('warn' if gf.ahead > 0 else ''), gf.pace_pct if is_current else None) }}
+  <div class="row small muted">
+    <span>{{ gf.spent|euro }} uitgegeven</span>
+    {% if is_current %}
+      {% if gf.ahead > 0 %}<span class="warn">{{ gf.ahead|euro }} sneller dan gepland</span>
+      {% else %}<span class="good">op schema</span>{% endif %}
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="small muted">Stel je loonverdeling in via <a href="loondag">Loondag</a> om je guilt-free budget te zien.</p>
+  {% endif %}
+</section>
+
+{% if checklist %}
+<section class="card">
+  <h2>Loondag <a href="loondag">Openen ›</a></h2>
+  <div class="stack">
+  {% for c in checklist %}
+    <div class="check-item {{ 'done' if c.done else '' }}">
+      <span class="tick">{{ '✓' if c.done else '' }}</span>
+      <span class="grow small">{{ c.label }}</span>
+      <span class="num small {{ '' if c.done else 'muted' }}">{{ c.actual|euro0 }} / {{ c.expected|euro0 }}</span>
+    </div>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if budgets %}
+<section class="card">
+  <h2>Budgetten <a href="instellingen/categorieen">Aanpassen ›</a></h2>
+  <ul class="list">
+  {% for b in budgets %}
+    <li>
+      <a class="item" href="transacties?categorie={{ b.id }}&periode={{ p.key() }}">
+        <span class="ico">{{ b.icon }}</span>
+        <span class="grow">
+          <span class="row small"><span>{{ b.name }}</span><span class="num {{ 'bad' if b.over else '' }}">{{ b.spent|euro0 }} / {{ b.budget|euro0 }}</span></span>
+          {{ bar(b.pct, 'thin ' ~ ('bad' if b.over else ('warn' if b.pct >= 85 else ''))) }}
+        </span>
+      </a>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Waar ging mijn geld naartoe <span class="num">{{ spending_total|euro0 }}</span></h2>
+  {% if spending %}
+  <ul class="list">
+  {% for s in spending %}
+    <li>
+      <a class="item" href="transacties?categorie={{ s.id or '' }}&periode={{ p.key() }}">
+        <span class="ico">{{ s.icon or '❔' }}</span>
+        <span class="grow">
+          <span class="row small"><span class="ellipsis">{{ s.name }}</span><span class="num">{{ s.spent|euro }}</span></span>
+          {{ bar((100 * s.spent / spending_max)|round, 'thin ' ~ ('' if s.grp == 'variabel' else 'good')) }}
+        </span>
+      </a>
+    </li>
+  {% endfor %}
+  </ul>
+  <p class="small muted" style="margin: 8px 0 0">Groen = vaste kosten. Gezamenlijke uitgaven tellen voor jouw deel.</p>
+  {% else %}
+  <div class="empty small">Nog geen uitgaven in deze periode.</div>
+  {% endif %}
+</section>
+
+{% if pots %}
+<section class="card">
+  <h2>Potjes <a href="potjes">Alles ›</a></h2>
+  <ul class="list">
+  {% for pt in pots %}
+    <li>
+      <div class="item">
+        <span class="ico">{{ pt.icon or '🐷' }}</span>
+        <span class="grow">
+          <span class="row small"><b class="ellipsis">{{ pt.name }}</b>
+            <span class="num">{{ pt.balance|euro0 }}{% if pt.target_cents %} <span class="muted">/ {{ pt.target_cents|euro0 }}</span>{% endif %}</span></span>
+          {% if pt.target_cents %}{{ bar(pt.pct, 'thin ' ~ ('good' if pt.done else '')) }}{% endif %}
+          {% if pt.target_date and not pt.done %}<span class="small muted">{{ pt.need|euro0 }}/maand · tegen {{ pt.target_date|nicedatey }}</span>{% endif %}
+        </span>
+      </div>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<div class="grid2">
+  <section class="card">
+    <h2>Vermogen</h2>
+    <div class="mid num">{{ nw.mine|euro0 }}</div>
+    <div class="small muted" style="margin-bottom: 8px">bankrekeningen (jouw deel)</div>
+    {% for a in nw.rows %}
+      <div class="row small"><span class="ellipsis">{{ a.display_name }}{% if a.share < 1 %} <span class="pill">{{ (a.share*100)|round|int }}%</span>{% endif %}</span><span class="num">{{ a.my_part|euro0 }}</span></div>
+    {% endfor %}
+    {% if nw.kids %}
+      <div class="row small" style="margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line)"><span>👧 Kids (apart)</span><span class="num">{{ nw.kids|euro0 }}</span></div>
+    {% endif %}
+  </section>
+
+  {% for l in loans %}
+  <section class="card">
+    <h2>{{ l.name }}</h2>
+    <div class="mid num">{{ l.my_balance|euro0 }}</div>
+    <div class="small muted">nog open (jouw deel) · {{ l.paid_pct|string|replace('.', ',') }}% afgelost</div>
+    {{ bar(l.paid_pct, 'good') }}
+    <div class="small muted">Afbetaald tegen {{ l.end_date|nicedatey }} · nog {{ l.payments_left }} maanden</div>
+  </section>
+  {% endfor %}
+</div>
+
+<a class="card row" href="delen" style="color: inherit">
+  <span class="ico">🤝</span><span class="grow small">Afrekening met {{ partner }}</span>
+  {% if partner_balance > 0 %}<span class="num good">{{ partner }} is je {{ partner_balance|euro }} verschuldigd</span>
+  {% elif partner_balance < 0 %}<span class="num warn">Jij bent {{ (-partner_balance)|euro }} verschuldigd</span>
+  {% else %}<span class="muted">Alles verrekend ✓</span>{% endif %}
+</a>
+{% endblock %}

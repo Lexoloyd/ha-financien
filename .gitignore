@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+# Persoonlijke data hoort nooit in deze repo
+*.db
+*.db-*
+*.pem
+*.key
+*.pdf
+*.csv
+*.xlsx
+data/
+dev-data/

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Transactie{% endblock %}
+{% block actions %}<a class="btn ghost small" href="{{ terug or 'transacties' }}">Terug</a>{% endblock %}
+{% macro catselect(name, selected, required=False) -%}
+<select name="{{ name }}" {{ 'required' if required }}>
+  <option value="">— Niet gecategoriseerd —</option>
+  {% for label, cats in groups %}{% if cats %}
+  <optgroup label="{{ label }}">
+    {% for c in cats %}<option value="{{ c.id }}" {{ 'selected' if c.id == selected }}>{{ c.icon }} {{ c.name }}</option>{% endfor %}
+  </optgroup>
+  {% endif %}{% endfor %}
+</select>
+{%- endmacro %}
+{% block content %}
+<section class="card">
+  <div class="row">
+    <div class="grow">
+      <h3 class="ellipsis">{{ t.counterparty or 'Onbekend' }}</h3>
+      <div class="small muted">{{ t.booking_date|nicedatey }} · {{ t.account_name }}</div>
+    </div>
+    <div class="mid num {{ 'good' if t.amount_cents > 0 else '' }}">{{ t.amount_cents|euros }}</div>
+  </div>
+  {% if t.description %}<p class="small muted" style="margin: 10px 0 0; word-break: break-word">{{ t.description }}</p>{% endif %}
+  {% if t.counterparty_iban %}<p class="small muted" style="margin: 4px 0 0">{{ t.counterparty_iban }}</p>{% endif %}
+  {% if t.acc_share is not none and t.acc_share < 1 %}<p class="small muted" style="margin: 4px 0 0">Telt voor {{ (t.acc_share*100)|round|int }}% mee (gezamenlijke rekening).</p>{% endif %}
+</section>
+
+<form method="post" action="transacties/{{ t.id }}" class="card">
+  <input type="hidden" name="terug" value="{{ terug }}">
+  <label>Categorie{% if splits %} (voor het niet-gesplitste deel){% endif %}</label>
+  {{ catselect('category_id', t.category_id) }}
+
+  <label class="check"><input type="checkbox" name="remember" value="1" data-toggle="rulebox"> Onthoud dit voortaan{% if similar %} <span class="muted">({{ similar }} gelijkaardige)</span>{% endif %}</label>
+  <div id="rulebox">
+    <div class="fields">
+      <div><label>Als</label>
+        <select name="rule_field"><option value="tekst" {{ 'selected' if rule_field == 'tekst' }}>naam/omschrijving bevat</option><option value="iban" {{ 'selected' if rule_field == 'iban' }}>rekeningnummer is</option></select></div>
+      <div><label>Tekst</label><input type="text" name="rule_pattern" value="{{ rule_pattern }}"></div>
+    </div>
+  </div>
+
+  {% if t.role != 'gezamenlijk' %}
+  <label class="check"><input type="checkbox" name="shared" value="1" data-toggle="sharebox" {{ 'checked' if t.my_share is not none }}> Gedeeld met {{ partner }}</label>
+  <div id="sharebox">
+    <label>Mijn deel (%)</label>
+    <input type="number" name="my_share" min="0" max="100" step="1" value="{{ ((t.my_share if t.my_share is not none else 0.5) * 100)|round|int }}">
+  </div>
+  {% endif %}
+
+  {% if pots %}
+  <label>Betaald uit potje <span class="muted">(telt dan niet mee voor guilt-free)</span></label>
+  <select name="pot_id">
+    <option value="">— Geen —</option>
+    {% for pt in pots %}<option value="{{ pt.id }}" {{ 'selected' if pt.id == t.pot_id }}>{{ pt.icon }} {{ pt.name }} ({{ pt.balance|euro0 }})</option>{% endfor %}
+  </select>
+  {% endif %}
+
+  <label>Notitie</label>
+  <input type="text" name="note" value="{{ t.note or '' }}">
+  <button class="block">Opslaan</button>
+</form>
+
+{% if t.amount_cents > 0 and t.role != 'gezamenlijk' %}
+<form method="post" action="transacties/{{ t.id }}/afrekening" class="card">
+  <div class="row"><span class="small">Is dit een terugbetaling van {{ partner }}?</span><button class="ghost small">Registreer als afrekening</button></div>
+</form>
+{% endif %}
+
+<section class="card">
+  <h2>Splitsen</h2>
+  <p class="small muted" style="margin-top: 0">Handig voor de afrekening van je kredietkaart: verdeel het bedrag over meerdere categorieën.</p>
+  {% if splits %}
+  <ul class="list">
+    {% for s in splits %}
+    <li class="item">
+      <span class="ico">{{ s.icon or '❔' }}</span>
+      <span class="grow small">{{ s.cat_name or 'Niet gecategoriseerd' }}{% if s.note %} · <span class="muted">{{ s.note }}</span>{% endif %}</span>
+      <span class="num small">{{ s.amount_cents|euro }}</span>
+      <form method="post" action="transacties/{{ t.id }}/splits/{{ s.id }}/verwijder" class="inline"><button class="danger" title="Verwijderen">✕</button></form>
+    </li>
+    {% endfor %}
+    <li class="row small"><span class="muted">Rest (hoofdcategorie)</span><span class="num">{{ split_rest|euro }}</span></li>
+  </ul>
+  {% endif %}
+  <form method="post" action="transacties/{{ t.id }}/splits">
+    <div class="fields">
+      <div><label>Bedrag</label><input type="text" name="amount" inputmode="decimal" placeholder="0,00" required></div>
+      <div><label>Categorie</label>{{ catselect('category_id', None) }}</div>
+      <div class="full"><label>Notitie</label><input type="text" name="note" placeholder="bv. Colruyt 12/12"></div>
+    </div>
+    <button class="ghost block">Deel toevoegen</button>
+  </form>
+</section>
+{% endblock %}

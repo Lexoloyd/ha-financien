@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Instellingen{% endblock %}
+{% block content %}
+<div class="seg">
+  <a href="instellingen" class="on">Algemeen</a>
+  <a href="instellingen/categorieen">Categorieën & budgetten</a>
+  <a href="instellingen/regels">Regels</a>
+  <a href="loondag">Loondag</a>
+</div>
+
+<section class="card">
+  <h2>Bank</h2>
+  {% if consent %}
+    <div class="row"><span>🏦 {{ consent.bank }}</span>
+      <span class="pill {{ 'bad' if consent.days_left <= 7 else ('warn' if consent.days_left <= 14 else 'accent') }}">geldig tot {{ consent.valid_until|nicedatey }}</span></div>
+    <p class="small muted">Laatste synchronisatie: {{ s.last_sync|replace('T', ' ') if s.last_sync else 'nog niet' }} · automatisch om {{ s.sync_hours|replace(',', 'u, ') }}u.</p>
+  {% else %}
+    <p class="small muted" style="margin-top: 0">Nog niet gekoppeld.</p>
+  {% endif %}
+
+  {% if configured %}
+  <div class="row" style="gap: 8px; flex-wrap: wrap; justify-content: flex-start">
+    <form method="post" action="bank/koppel" class="inline"><button class="small">{{ 'Toestemming vernieuwen' if consent else 'Bank koppelen' }}</button></form>
+    {% if consent %}<form method="post" action="bank/sync?terug=instellingen" class="inline"><button class="ghost small">Nu synchroniseren</button></form>{% endif %}
+    <form method="post" action="instellingen/bank/test" class="inline"><button class="ghost small">Test verbinding</button></form>
+    <a class="btn ghost small" href="bank/terug">Code plakken</a>
+  </div>
+  {% endif %}
+
+  {% if log_rows %}
+  <details style="margin-top: 10px"><summary class="small">Logboek</summary>
+    <ul class="list small">{% for l in log_rows %}<li>{{ '✅' if l.ok else '⚠️' }} <span class="muted">{{ l.at }}</span><br>{{ l.message }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+
+  <details {{ 'open' if not configured }} style="margin-top: 10px">
+    <summary class="small">Enable Banking-instellingen</summary>
+    <form method="post" action="instellingen/bank" enctype="multipart/form-data">
+      <label>Application ID</label>
+      <input type="text" name="app_id" value="{{ s.eb_app_id }}" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off">
+      <label>Privésleutel (.pem) {% if key_present %}<span class="good">✓ aanwezig</span>{% endif %}</label>
+      <input type="file" name="key" accept=".pem,.key,.txt">
+      <label>Terugkeer-URL (moet exact gelijk zijn aan wat je bij Enable Banking registreerde)</label>
+      <input type="text" name="redirect_url" value="{{ s.eb_redirect_url }}" placeholder="{{ default_redirect }}">
+      <label>Bank</label>
+      <input type="text" name="aspsp_name" value="{{ s.eb_aspsp_name }}">
+      <button class="block">Opslaan</button>
+    </form>
+    <p class="small muted">De sleutel blijft op je Raspberry Pi in de map van deze app en zit mee in je HA-backups.</p>
+  </details>
+</section>
+
+{% if accounts %}
+<section class="card">
+  <h2>Rekeningen</h2>
+  <ul class="list">
+  {% for a in accounts %}
+    <li>
+      <details>
+        <summary style="color: inherit; font-weight: 400">
+          <div class="row">
+            <span class="grow"><b>{{ a.display_name }}</b> <span class="pill">{{ ROLE_LABELS.get(a.role, a.role) }}{% if a.share < 1 %} · {{ (a.share*100)|round|int }}%{% endif %}</span>
+              <div class="small muted">{{ a.iban or a.name }}{% if a.last_error %} · <span class="bad">fout: {{ a.last_error[:80] }}</span>{% endif %}</div></span>
+            <span class="num">{{ a.balance_cents|euro }}</span>
+          </div>
+        </summary>
+        <form method="post" action="instellingen/rekening/{{ a.id }}">
+          <div class="fields">
+            <div class="full"><label>Naam</label><input type="text" name="display_name" value="{{ a.display_name }}"></div>
+            <div><label>Soort</label>
+              <select name="role">{% for k, v in ROLE_LABELS.items() %}<option value="{{ k }}" {{ 'selected' if a.role == k }}>{{ v }}</option>{% endfor %}</select></div>
+            <div><label>Mijn deel (%)</label><input type="number" name="share" min="0" max="100" value="{{ (a.share*100)|round|int }}"></div>
+          </div>
+          <label class="check"><input type="checkbox" name="hidden" value="1" {{ 'checked' if a.hidden }}> Verbergen</label>
+          <button class="ghost small">Opslaan</button>
+        </form>
+      </details>
+    </li>
+  {% endfor %}
+  </ul>
+  <p class="small muted" style="margin-bottom: 0">Gezamenlijke rekening op 50% zetten; spaarrekening kids op soort "Kids" (telt apart).</p>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Algemeen</h2>
+  <form method="post" action="instellingen/algemeen">
+    <div class="fields">
+      <div><label>Naam partner</label><input type="text" name="partner_name" value="{{ s.partner_name }}"></div>
+      <div><label>IBAN partner</label><input type="text" name="partner_iban" value="{{ s.partner_iban }}" placeholder="BE.."></div>
+      <div><label>Periode start op dag</label><input type="number" name="period_start_day" min="1" max="28" value="{{ s.period_start_day }}"></div>
+      <div><label>Synchroniseer om (uren)</label><input type="text" name="sync_hours" value="{{ s.sync_hours }}"></div>
+    </div>
+    <p class="small muted">Periode: kies de dag waarop je loon meestal binnenkomt. Banken laten max. 4 automatische synchronisaties per dag toe.</p>
+    <button class="ghost block">Opslaan</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Leningen</h2>
+  {% for l in loans %}
+    <div class="row"><span>🏡 <b>{{ l.name }}</b> <span class="small muted">· {{ l.payments_left }} vervaldagen te gaan · {{ (l.share*100)|round|int }}% van jou{% if l.rate %} · ±{{ l.rate }}%{% endif %}</span></span>
+      <form method="post" action="instellingen/lening/{{ l.id }}/verwijder" class="inline" data-confirm="Lening verwijderen?"><button class="danger small">✕</button></form></div>
+  {% endfor %}
+  <details style="margin-top: 8px"><summary class="small">Aflossingstabel inlezen</summary>
+    <form method="post" action="instellingen/lening" enctype="multipart/form-data">
+      <div class="fields">
+        <div><label>Naam</label><input type="text" name="name" value="Hypotheek"></div>
+        <div><label>Mijn deel (%)</label><input type="number" name="share" min="0" max="100" value="50"></div>
+        <div class="full"><label>PDF uit Easy Banking (of CSV)</label><input type="file" name="file" accept=".pdf,.csv,.txt" required></div>
+      </div>
+      <button class="ghost block">Inlezen</button>
+    </form>
+  </details>
+</section>
+
+<section class="card">
+  <h2>Startbestand</h2>
+  <p class="small muted" style="margin-top: 0">Laad een persoonlijk startbestand (.json) in met je loonverdeling, potjes, budgetten en lening. Bestaande potjes met dezelfde naam worden bijgewerkt.</p>
+  <form method="post" action="instellingen/startbestand" enctype="multipart/form-data">
+    <input type="file" name="file" accept=".json" required>
+    <button class="ghost block">Inladen</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Bank koppelen{% endblock %}
+{% block content %}
+{% if url %}
+<section class="card">
+  <h3>Stap 1 · Log in bij je bank</h3>
+  <p class="small">Je gaat nu naar je bank (via Enable Banking) om toegang te geven. Kies daar alle rekeningen die je wil volgen.</p>
+  <a class="btn block" href="{{ url }}" target="_blank" rel="noopener">Ga naar je bank ↗</a>
+</section>
+{% endif %}
+<section class="card">
+  <h3>{{ 'Stap 2 · ' if url }}Terug van de bank</h3>
+  <p class="small">Opent alles in dezelfde browser, dan gaat dit vanzelf. Kom je op de pagina "Bijna klaar" terecht in een andere browser? Kopieer daar de code en plak ze hier.</p>
+  <form method="post" action="bank/terug">
+    <input type="text" name="plak" placeholder="Plak hier de code of de volledige link" autocomplete="off">
+    <button class="block">Koppeling afronden</button>
+  </form>
+</section>
+<script>document.body.dataset.waitBank = '1';</script>
+{% endblock %}

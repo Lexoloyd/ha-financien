@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ partner }}{% endblock %}
+{% block content %}
+<section class="card" style="text-align: center">
+  {% if balance > 0 %}
+    <div class="small muted">{{ partner }} is je verschuldigd</div>
+    <div class="big num good">{{ balance|euro }}</div>
+  {% elif balance < 0 %}
+    <div class="small muted">Jij bent {{ partner }} verschuldigd</div>
+    <div class="big num warn">{{ (-balance)|euro }}</div>
+  {% else %}
+    <div class="big">✓</div><div class="muted">Alles verrekend</div>
+  {% endif %}
+  {% if balance != 0 %}
+  <details style="margin-top: 10px">
+    <summary class="small">Afrekenen</summary>
+    <form method="post" action="delen/afrekenen" style="text-align: left">
+      <label>Bedrag (leeg = alles)</label>
+      <input type="text" inputmode="decimal" name="amount" placeholder="{{ (balance if balance > 0 else -balance)|plain }}">
+      <label>Notitie</label><input type="text" name="note" placeholder="bv. overschrijving december">
+      <button class="block">Afrekening registreren</button>
+    </form>
+    <p class="small muted" style="text-align: left">Tip: komt de terugbetaling op je rekening binnen, open dan die transactie en kies "Registreer als afrekening".</p>
+  </details>
+  {% endif %}
+</section>
+
+{% if candidates %}
+<section class="card">
+  <details>
+    <summary>➕ Betalingen van mij delen</summary>
+    <p class="small muted">Recente uitgaven van je eigen rekening. Vink aan wat je samen deelt (50/50; aanpasbaar per transactie).</p>
+    <form method="post" action="delen/markeer">
+      <ul class="list">
+      {% for t in candidates %}
+        <li><label class="check" style="margin: 0">
+          <input type="checkbox" name="tx" value="{{ t.id }}">
+          <span class="ico">{{ t.icon or '❔' }}</span>
+          <span class="grow"><span class="ellipsis" style="display: block">{{ t.counterparty or t.description }}</span><span class="small muted">{{ t.booking_date|nicedate }}</span></span>
+          <span class="num">{{ (-t.amount_cents)|euro }}</span>
+        </label></li>
+      {% endfor %}
+      </ul>
+      <button class="block">Geselecteerde delen</button>
+    </form>
+  </details>
+</section>
+{% endif %}
+
+<section class="card">
+  <details>
+    <summary>➕ Betaling van {{ partner }} toevoegen</summary>
+    <form method="post" action="delen/partner">
+      <div class="fields">
+        <div class="full"><label>Omschrijving</label><input type="text" name="description" required placeholder="bv. Ikea"></div>
+        <div><label>Totaalbedrag</label><input type="text" inputmode="decimal" name="amount" required placeholder="0,00"></div>
+        <div><label>Datum</label><input type="date" name="datum" value="{{ today.isoformat() }}"></div>
+        <div><label>Mijn deel (%)</label><input type="number" name="my_share" min="0" max="100" value="50"></div>
+        <div><label>Categorie</label>
+          <select name="category_id"><option value="">—</option>
+            {% for label, cats in groups %}{% if cats and label in ('Variabele kosten', 'Vaste kosten') %}<optgroup label="{{ label }}">{% for c in cats %}<option value="{{ c.id }}">{{ c.icon }} {{ c.name }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}
+          </select></div>
+      </div>
+      <button class="block">Toevoegen</button>
+    </form>
+  </details>
+</section>
+
+<section class="card">
+  <h2>Historiek</h2>
+  {% if items %}
+  <ul class="list">
+  {% for i in items %}
+    <li class="item">
+      <span class="ico">{{ i.icon }}</span>
+      <span class="grow">
+        <div class="ellipsis">{{ i.label }}</div>
+        <div class="small muted">{{ i.date|nicedatey }} ·
+          {% if i.kind == 'ik' %}jij betaalde {{ i.total|euro }}
+          {% elif i.kind == 'partner' %}{{ partner }} betaalde {{ i.total|euro }}
+          {% else %}afrekening{% endif %}
+          {% if i.my_share is not none and i.my_share != 0.5 %} · jouw deel {{ (i.my_share*100)|round|int }}%{% endif %}
+        </div>
+      </span>
+      <span class="num small {{ 'good' if i.effect > 0 else 'warn' }}">{{ i.effect|euros }}</span>
+      <form method="post" action="delen/{{ i.kind }}/{{ i.id }}/verwijder" class="inline" data-confirm="Verwijderen uit de afrekening?"><button class="danger" title="Verwijderen">✕</button></form>
+    </li>
+  {% endfor %}
+  </ul>
+  <p class="small muted" style="margin-bottom: 0">+ = {{ partner }} is je dit verschuldigd, − = jij bent dit verschuldigd.</p>
+  {% else %}
+  <div class="empty small">Nog niets gedeeld.</div>
+  {% endif %}
+</section>
+{% endblock %}

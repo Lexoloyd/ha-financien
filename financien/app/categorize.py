@@ -1,0 +1,119 @@
+"""Automatisch categoriseren op basis van regels en eigen rekeningen."""
+from __future__ import annotations
+
+import re
+
+from . import db
+
+
+def norm_iban(iban: str | None) -> str:
+    return re.sub(r"\s+", "", (iban or "")).upper()
+
+
+def _haystack(tx) -> str:
+    return f" {(tx['counterparty'] or '')} {(tx['description'] or '')} ".upper()
+
+
+def _own_accounts() -> dict[str, dict]:
+    return {
+        norm_iban(r["iban"]): dict(r)
+        for r in db.q("SELECT id, iban, role FROM accounts WHERE iban IS NOT NULL AND iban != ''")
+    }
+
+
+def _cat_id(name: str) -> int | None:
+    row = db.category_by_name(name)
+    return row["id"] if row else None
+
+
+def internal_category(tx, own: dict[str, dict], account_role: str) -> int | None:
+    """Overschrijvingen tussen eigen rekeningen of met de partner."""
+    cp = norm_iban(tx["counterparty_iban"])
+    if not cp:
+        return None
+    partner_iban = norm_iban(db.get_setting("partner_iban"))
+    if cp in own:
+        other = own[cp]["role"]
+        if account_role in ("persoonlijk", "krediet"):
+            if other == "gezamenlijk":
+                return _cat_id("Bijdrage gezamenlijke rekening")
+            if other == "spaar":
+                return _cat_id("Sparen")
+            if other == "kids":
+                return _cat_id("Sparen kids")
+        return _cat_id("Interne overschrijving")
+    if partner_iban and cp == partner_iban:
+        if account_role == "gezamenlijk":
+            return _cat_id("Interne overschrijving")
+        return _cat_id("Afrekening partner")
+    return None
+
+
+def match_rule(tx, rules=None) -> int | None:
+    if rules is None:
+        rules = load_rules()
+    hay = _haystack(tx)
+    cp_iban = norm_iban(tx["counterparty_iban"])
+    amount = tx["amount_cents"]
+    for r in rules:
+        if r["sign"] == "in" and amount < 0:
+            continue
+        if r["sign"] == "uit" and amount > 0:
+            continue
+        if r["field"] == "iban":
+            if cp_iban and cp_iban == norm_iban(r["pattern"]):
+                return r["category_id"]
+        else:
+            pat = r["pattern"].upper()
+            if pat and pat in hay:
+                return r["category_id"]
+    return None
+
+
+def load_rules():
+    # Eigen regels (hogere prioriteit) eerst, daarna de ingebouwde. IBAN-regels voor tekstregels.
+    return db.q(
+        "SELECT * FROM rules ORDER BY priority DESC, CASE field WHEN 'iban' THEN 0 ELSE 1 END, id DESC"
+    )
+
+
+def categorize_tx(tx, account_role: str, own=None, rules=None) -> int | None:
+    if own is None:
+        own = _own_accounts()
+    cid = internal_category(tx, own, account_role)
+    if cid:
+        return cid
+    return match_rule(tx, rules)
+
+
+def apply_all(only_uncategorized: bool = True) -> int:
+    """Categoriseer transacties die niet manueel ingesteld zijn. Geeft het aantal wijzigingen."""
+    own = _own_accounts()
+    rules = load_rules()
+    where = "t.category_manual = 0"
+    if only_uncategorized:
+        where += " AND t.category_id IS NULL"
+    rows = db.q(
+        f"SELECT t.*, a.role AS account_role FROM transactions t JOIN accounts a ON a.id = t.account_id WHERE {where}"
+    )
+    changed = 0
+    with db.tx() as c:
+        for t in rows:
+            cid = categorize_tx(t, t["account_role"], own, rules)
+            if cid != t["category_id"]:
+                c.execute("UPDATE transactions SET category_id = ? WHERE id = ?", (cid, t["id"]))
+                changed += 1
+    return changed
+
+
+def rule_suggestion(tx) -> tuple[str, str]:
+    """Voorstel voor een nieuwe regel op basis van een transactie: (veld, patroon)."""
+    name = (tx["counterparty"] or "").strip()
+    if name:
+        # Verwijder kaartnummers/datums/referenties aan het einde
+        name = re.sub(r"\s+\d[\d/\-:. ]*$", "", name).strip()
+        return "tekst", name.upper()[:40]
+    if tx["counterparty_iban"]:
+        return "iban", norm_iban(tx["counterparty_iban"])
+    words = re.findall(r"[A-Za-z][A-Za-z&'.]{2,}", tx["description"] or "")
+    return "tekst", " ".join(words[:2]).upper()

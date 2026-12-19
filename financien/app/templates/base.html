@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <base href="{{ base }}">
+  <title>Financiën</title>
+  <link rel="stylesheet" href="static/style.css?v=1">
+</head>
+<body>
+  <header class="top">
+    <h1>{% block title %}Financiën{% endblock %}</h1>
+    <div class="top-actions">{% block actions %}{% endblock %}</div>
+  </header>
+  {% if msg %}<div class="toast" role="status">{{ msg }}</div>{% endif %}
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  {% set path = request.url.path %}
+  <nav class="tabs">
+    <a href="./" class="{{ 'on' if path.endswith('/') and not path.endswith('/instellingen/') else '' }}"><b>📊</b>Overzicht</a>
+    <a href="transacties" class="{{ 'on' if '/transacties' in path else '' }}"><b>🧾</b>Transacties</a>
+    <a href="potjes" class="{{ 'on' if '/potjes' in path or '/loondag' in path else '' }}"><b>🐷</b>Potjes</a>
+    <a href="delen" class="{{ 'on' if '/delen' in path else '' }}"><b>🤝</b>{{ partner }}</a>
+    <a href="instellingen" class="{{ 'on' if '/instellingen' in path or '/bank' in path else '' }}"><b>⚙️</b>Meer</a>
+  </nav>
+  <script src="static/app.js?v=1"></script>
+</body>
+</html>

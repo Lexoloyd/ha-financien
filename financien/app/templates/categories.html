@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Categorieën{% endblock %}
+{% block content %}
+<div class="seg">
+  <a href="instellingen">Algemeen</a>
+  <a href="instellingen/categorieen" class="on">Categorieën & budgetten</a>
+  <a href="instellingen/regels">Regels</a>
+  <a href="loondag">Loondag</a>
+</div>
+<form method="post" action="instellingen/categorieen">
+  <p class="small muted" style="margin: 0 4px 10px">Budget per periode voor <b>jouw deel</b> (gezamenlijke uitgaven tellen voor je aandeel). Leeg = geen budget.</p>
+  {% for label, cats in groups %}{% if cats and label in ('Variabele kosten', 'Vaste kosten') %}
+  <section class="card">
+    <h2>{{ label }}</h2>
+    {% for c in cats %}
+    <div class="row">
+      <span class="grow">{{ c.icon }} {{ c.name }}</span>
+      <input type="text" inputmode="decimal" name="budget_{{ c.id }}" value="{{ c.budget_cents|plain }}" placeholder="—" style="width: 110px">
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}{% endfor %}
+  <section class="card">
+    <h2>Nieuwe categorie</h2>
+    <div class="fields">
+      <div><label>Naam</label><input type="text" name="new_name"></div>
+      <div><label>Icoon</label><input type="text" name="new_icon" placeholder="🏷️"></div>
+      <div class="full"><label>Soort</label>
+        <select name="new_grp">
+          <option value="variabel">Variabel (telt voor guilt-free)</option>
+          <option value="vast">Vaste kost</option>
+          <option value="inkomen">Inkomen</option>
+          <option value="sparen">Sparen</option>
+          <option value="beleggen">Beleggen</option>
+          <option value="transfer">Overschrijving (genegeerd)</option>
+        </select></div>
+    </div>
+  </section>
+  <button class="block">Opslaan</button>
+</form>
+{% endblock %}
