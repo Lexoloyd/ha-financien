@@ -162,6 +162,7 @@ def sync_all(client: eb.Client | None = None) -> str:
                 with db.tx() as c:
                     c.execute("UPDATE accounts SET last_error = ? WHERE id = ?", (str(e)[:300], a["id"]))
         categorize.apply_all()
+        check_payday()
         msg = f"{len(accounts)} rekening(en) bijgewerkt, {total_new} nieuwe transactie(s)."
         if errors:
             msg += " Fouten: " + "; ".join(errors)
@@ -203,6 +204,27 @@ def check_consent() -> None:
             f"(nog {max(info['days_left'], 0)} dagen). Open Financiën → Instellingen → Bank om te vernieuwen.",
             "financien_consent",
         )
+
+
+def check_payday() -> bool:
+    """Meld één keer per periode dat het loon binnen is (>= 80% van het geplande loon)."""
+    from . import budget
+
+    p = budget.period_for()
+    planned = db.get_int("plan_salary_cents")
+    if planned <= 0 or db.get_setting("payday_notified") == p.key():
+        return False
+    income = sum(ln["amount"] for ln in budget.lines(p.start, p.end)
+                 if ln["grp"] == "inkomen" and ln["role"] in budget.OWN_ROLES)
+    if income < planned * 0.8:
+        return False
+    db.set_setting("payday_notified", p.key())
+    ha.notify(
+        "💼 Je loon is binnen",
+        f"Er kwam {budget.euro(income)} binnen. Open Financiën → Potjes → Loondag om te verdelen.",
+        "financien_loondag",
+    )
+    return True
 
 
 def scheduler_loop(stop: threading.Event) -> None:

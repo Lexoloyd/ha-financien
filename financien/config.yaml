@@ -1,8 +1,8 @@
 name: Financiën
-version: "0.1.0"
+version: "0.2.0"
 slug: financien
 description: Persoonlijke financiën met automatische bankimport via Enable Banking
-url: https://github.com/OWNER/ha-financien
+url: https://github.com/Lexoloyd/ha-financien
 arch:
   - aarch64
   - amd64

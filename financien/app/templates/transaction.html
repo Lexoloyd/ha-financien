@@ -66,7 +66,7 @@
 </form>
 {% endif %}
 
-<section class="card">
+<section class="card" id="splitsen">
   <h2>Splitsen</h2>
   <p class="small muted" style="margin-top: 0">Handig voor de afrekening van je kredietkaart: verdeel het bedrag over meerdere categorieën.</p>
   {% if splits %}
@@ -84,11 +84,12 @@
   {% endif %}
   <form method="post" action="transacties/{{ t.id }}/splits">
     <div class="fields">
-      <div><label>Bedrag</label><input type="text" name="amount" inputmode="decimal" placeholder="0,00" required></div>
+      <div><label>Bedrag</label><input type="text" name="amount" inputmode="decimal" placeholder="0,00" required {{ 'autofocus' if request.query_params.get('gesplitst') }}></div>
       <div><label>Categorie</label>{{ catselect('category_id', None) }}</div>
       <div class="full"><label>Notitie</label><input type="text" name="note" placeholder="bv. Colruyt 12/12"></div>
     </div>
     <button class="ghost block">Deel toevoegen</button>
+    {% if splits %}<p class="small muted" style="margin-bottom: 0">Nog {{ (-split_rest if split_rest < 0 else split_rest)|euro }} te verdelen. Wat overblijft, krijgt de categorie bovenaan.</p>{% endif %}
   </form>
 </section>
 {% endblock %}

@@ -231,7 +231,7 @@ def split_add(request: Request, tx_id: int, amount: str = Form(...), category_id
     with db.tx() as c:
         c.execute("INSERT INTO tx_splits(transaction_id, amount_cents, category_id, note) VALUES (?,?,?,?)",
                   (tx_id, cents, int(category_id) if category_id else None, note))
-    return go(request, f"transacties/{tx_id}", "Deel toegevoegd")
+    return go(request, f"transacties/{tx_id}?gesplitst=1", "Deel toegevoegd")
 
 
 @app.post("/transacties/{tx_id}/splits/{split_id}/verwijder")
@@ -500,6 +500,18 @@ def settings_bank_test(request: Request):
         return go(request, "instellingen", f"Verbinding OK: app '{name}' ({active})")
     except Exception as e:  # noqa: BLE001
         return go(request, "instellingen", f"Test mislukt: {e}")
+
+
+@app.get("/instellingen/banken", response_class=HTMLResponse)
+def settings_banks(request: Request, zoek: str = ""):
+    try:
+        banks = eb.Client().aspsps(db.get_setting("eb_aspsp_country", "BE"))
+    except Exception as e:  # noqa: BLE001
+        return go(request, "instellingen", f"Banken ophalen mislukt: {e}")
+    if zoek:
+        banks = [b for b in banks if zoek.lower() in (b.get("name") or "").lower()]
+    banks.sort(key=lambda b: (b.get("name") or "").lower())
+    return render(request, "banks.html", banks=banks, zoek=zoek, current=db.get_setting("eb_aspsp_name"))
 
 
 @app.post("/instellingen/rekening/{acc_id}")

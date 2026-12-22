@@ -341,3 +341,34 @@ def test_pages_render(eb_key):
         assert budget.partner_balance() == 617 - 1000
         r = client.get("/", headers=h)
         assert "Jij bent" in r.text
+
+
+def test_payday_notification_once_per_period(monkeypatch):
+    from app import ha
+
+    sent = []
+    monkeypatch.setattr(ha, "notify", lambda title, msg, nid="": sent.append((title, nid)))
+    db.set_setting("plan_salary_cents", 250000)
+    me = add_account()
+    add_tx(me, 100000, "WERKGEVER", "LOON")          # deelbetaling: nog geen melding
+    categorize.apply_all()
+    assert sync.check_payday() is False and not sent
+    add_tx(me, 150000, "RVA", "UITKERING")
+    categorize.apply_all()
+    assert sync.check_payday() is True and sent[0][1] == "financien_loondag"
+    assert sync.check_payday() is False and len(sent) == 1
+
+
+def test_banks_page(eb_key, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    monkeypatch.setattr(eb.Client, "aspsps", lambda self, country: [
+        {"name": "BNP Paribas Fortis", "psu_types": ["personal"], "maximum_consent_validity": 15552000},
+        {"name": "Andere Bank", "psu_types": ["personal", "business"]},
+    ])
+    with TestClient(main.app) as client:
+        r = client.get("/instellingen/banken?zoek=bnp")
+        assert r.status_code == 200 and "BNP Paribas Fortis" in r.text and "Andere Bank" not in r.text
+        assert "180 dagen" in r.text

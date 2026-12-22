@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Banken{% endblock %}
+{% block actions %}<a class="btn ghost small" href="instellingen">Terug</a>{% endblock %}
+{% block content %}
+<form method="get" action="instellingen/banken" style="margin-bottom: 10px">
+  <input type="search" name="zoek" value="{{ zoek }}" placeholder="Zoek, bv. BNP, Fortis, card, Mastercard…">
+</form>
+<p class="small muted" style="margin: 0 4px 10px">Wat Enable Banking aanbiedt in België. Staat je kredietkaart hier als aparte "bank", dan kunnen we die ook koppelen.</p>
+<section class="card">
+  {% if banks %}
+  <ul class="list">
+  {% for b in banks %}
+    <li class="row">
+      <span class="grow"><b>{{ b.name }}</b>{% if b.name == current %} <span class="pill accent">gekoppeld</span>{% endif %}
+        <div class="small muted">{{ (b.psu_types or [])|join(', ') }}{% if b.maximum_consent_validity %} · toestemming max. {{ (b.maximum_consent_validity // 86400) }} dagen{% endif %}</div></span>
+    </li>
+  {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty small">Geen banken gevonden.</div>
+  {% endif %}
+</section>
+{% endblock %}
