@@ -51,6 +51,14 @@ $$('[data-toggle]').forEach(cb => {
   sync();
 });
 
+// Voorstelknoppen vullen een veld in
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-fill]');
+  if (!b) return;
+  const f = document.getElementById(b.dataset.fill);
+  if (f) { f.value = b.dataset.value; f.focus(); }
+});
+
 /* ---------- Verdeling met de partner ---------- */
 function splitHTML(out, me, cents) {
   out.replaceChildren();

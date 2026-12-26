@@ -60,8 +60,8 @@
       <details>
         <summary style="color: inherit; font-weight: 400">
           <div class="row">
-            <span class="grow"><b>{{ a.display_name }}</b> <span class="pill">{{ ROLE_LABELS.get(a.role, a.role) }}{% if a.share < 1 %} · {{ (a.share*100)|round|int }}%{% endif %}</span>
-              <div class="small muted">{{ a.iban or a.name }}{% if a.last_error %} · <span class="bad">fout: {{ a.last_error[:80] }}</span>{% endif %}</div></span>
+            <span class="grow"><b>{{ a.display_name }}</b> <span class="pill">{{ ROLE_LABELS.get(a.role, a.role) }}{% if a.share < 1 %}, {{ (a.share*100)|round|int }}&nbsp;%{% endif %}</span>
+              <div class="small muted">{{ a.iban or a.name }}{% if a.manual %}, zonder bankkoppeling{% endif %}{% if a.last_error %}, <span class="bad">fout: {{ a.last_error[:80] }}</span>{% endif %}</div></span>
             <span class="num">{{ a.balance_cents|euro }}</span>
           </div>
         </summary>
@@ -75,13 +75,46 @@
           <label class="check"><input type="checkbox" name="hidden" value="1" {{ 'checked' if a.hidden }}> Verbergen</label>
           <button class="ghost small">Opslaan</button>
         </form>
+        {% if a.manual %}
+        <form method="post" action="instellingen/handmatig/{{ a.id }}/saldo" style="margin-top: var(--space-sm)">
+          <label for="fix-{{ a.id }}">Saldo corrigeren</label>
+          <div class="row">
+            <input id="fix-{{ a.id }}" type="text" inputmode="decimal" name="saldo" placeholder="{{ a.balance_cents|plain }}" required>
+            <button class="ghost small">Bewaar</button>
+          </div>
+          <p class="small muted">Bijgehouden uit je overschrijvingen sinds {{ a.anchor_date|nicedatey }}. Vul hier het echte saldo in als het afwijkt, bijvoorbeeld na de jaarlijkse rente.</p>
+        </form>
+        {% endif %}
       </details>
     </li>
   {% endfor %}
   </ul>
-  <p class="small muted" style="margin-bottom: 0">Gezamenlijke rekening op 50% zetten; spaarrekening kids op soort "Kids" (telt apart).</p>
+  <p class="small muted" style="margin-bottom: 0">Zet de gezamenlijke rekening op 50&nbsp;% en de spaarrekening van de kinderen op soort Kids, dan telt die apart.</p>
 </section>
 {% endif %}
+
+<section class="card" id="handmatig">
+  <h2>Rekening zonder bankkoppeling</h2>
+  <p class="small muted">Voor een spaarrekening die je bank niet deelt. Vul één keer het huidige saldo in. Daarna houdt de app het bij uit je overschrijvingen van en naar die rekening.</p>
+  <form method="post" action="instellingen/handmatig">
+    <div class="fields">
+      <div><label for="m-name">Naam</label><input id="m-name" type="text" name="display_name" value="Spaarrekening"></div>
+      <div><label for="m-role">Soort</label>
+        <select id="m-role" name="role"><option value="spaar">Spaarrekening</option><option value="kids">Kids</option><option value="overig">Overig</option></select></div>
+      <div class="full"><label for="m-iban">Rekeningnummer</label>
+        <input id="m-iban" type="text" name="iban" required placeholder="BE.." list="m-iban-list" autocomplete="off">
+        {% if iban_suggestions %}
+        <datalist id="m-iban-list">{% for s in iban_suggestions %}<option value="{{ s.iban }}">{{ s.name }}, {{ s.n }} overschrijvingen</option>{% endfor %}</datalist>
+        <p class="small muted">Rekeningen waar je vaak naar overschrijft:</p>
+        <div class="split-presets">{% for s in iban_suggestions %}<button type="button" class="chip" data-fill="m-iban" data-value="{{ s.iban }}">{{ s.iban }}{% if s.name %}, {{ s.name|truncate(24, True, '…') }}{% endif %}</button>{% endfor %}</div>
+        {% endif %}
+      </div>
+      <div><label for="m-saldo">Saldo vandaag</label><input id="m-saldo" type="text" inputmode="decimal" name="saldo" required placeholder="0,00"></div>
+    </div>
+    <p class="small muted">Het saldo geldt tot en met vandaag. Overschrijvingen vanaf morgen komen erbij of gaan eraf.</p>
+    <button>Rekening toevoegen</button>
+  </form>
+</section>
 
 <section class="card">
   <h2>Algemeen</h2>

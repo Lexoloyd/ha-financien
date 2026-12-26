@@ -29,6 +29,6 @@
       </span>
       <span class="tx-right"><span class="tx-amt num {{ 'is-in' if t.amount_cents > 0 }}">{{ t.amount_cents|euros }}</span></span>
     </a>
-    {% if slider and t.amount_cents < 0 and t.role != 'gezamenlijk' %}{{ share_line(t, partner) }}{% endif %}
+    {% if slider and t.amount_cents < 0 and t.role in ('persoonlijk', 'krediet') %}{{ share_line(t, partner) }}{% endif %}
   </li>
 {%- endmacro %}

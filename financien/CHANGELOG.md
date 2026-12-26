@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- Rekening zonder bankkoppeling (Instellingen, onderaan): voor een spaarrekening die je bank niet deelt. Je vult één keer het saldo in, daarna volgt het uit je overschrijvingen van en naar die rekening.
+- Saldo corrigeren voor zo'n rekening, bijvoorbeeld na de jaarlijkse rente.
+- Overschrijvingen naar die rekening tellen meteen als Sparen.
+
 ## 0.3.0
 
 - Nieuwe interface met kaarten: Vandaag, Transacties, Plan, Partner en Vermogen.

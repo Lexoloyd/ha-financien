@@ -162,6 +162,12 @@ def sync_all(client: eb.Client | None = None) -> str:
                 with db.tx() as c:
                     c.execute("UPDATE accounts SET last_error = ? WHERE id = ?", (str(e)[:300], a["id"]))
         categorize.apply_all()
+        try:
+            from . import manual
+
+            manual.refresh()
+        except Exception:  # noqa: BLE001
+            log.exception("Handmatige rekeningen bijwerken mislukt")
         check_payday()
         msg = f"{len(accounts)} rekening(en) bijgewerkt, {total_new} nieuwe transactie(s)."
         if errors:

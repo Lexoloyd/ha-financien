@@ -430,3 +430,36 @@ def test_banks_page(eb_key, monkeypatch):
         r = client.get("/instellingen/banken?zoek=bnp")
         assert r.status_code == 200 and "BNP Paribas Fortis" in r.text and "Andere Bank" not in r.text
         assert "180 dagen" in r.text
+
+
+def test_manual_savings_account_follows_transfers():
+    from datetime import timedelta
+
+    from app import manual
+
+    today = date.today()
+    yesterday = (today - timedelta(days=1)).isoformat()
+    me = add_account("persoonlijk", iban="BE01")
+    add_tx(me, -10000, "MIJN SPAARREKENING", "naar spaar", d=yesterday, iban="BE99 0000 0000 0099")
+    add_tx(me, -2500, "COLRUYT")
+    sid = manual.create("Spaarrekening", "BE99000000000099", 174949)
+    acc = db.q1("SELECT * FROM accounts WHERE id = ?", (sid,))
+    # De overschrijving van gisteren zit al in het opgegeven saldo
+    assert acc["balance_cents"] == 174949 and acc["role"] == "spaar" and acc["manual"] == 1
+    mirrored = db.q("SELECT * FROM transactions WHERE account_id = ?", (sid,))
+    assert len(mirrored) == 1 and mirrored[0]["amount_cents"] == 10000
+    # De originele overschrijving telt nu als sparen
+    assert db.q1("SELECT c.name FROM transactions t JOIN categories c ON c.id = t.category_id "
+                 "WHERE t.amount_cents = -10000")["name"] == "Sparen"
+    # Morgen: nieuwe overschrijving erbij, afhaling eraf
+    tomorrow = (today + timedelta(days=1)).isoformat()
+    add_tx(me, -5000, "MIJN SPAARREKENING", "naar spaar", d=tomorrow, iban="BE99000000000099")
+    add_tx(me, 2000, "MIJN SPAARREKENING", "terug", d=tomorrow, iban="BE99000000000099")
+    assert manual.refresh() == 2
+    assert manual.refresh() == 0
+    assert db.q1("SELECT balance_cents FROM accounts WHERE id = ?", (sid,))["balance_cents"] == 174949 + 5000 - 2000
+    manual.set_balance(sid, 180000)
+    assert db.q1("SELECT balance_cents FROM accounts WHERE id = ?", (sid,))["balance_cents"] == 180000 + 3000
+    assert budget.savings_balance() == 183000
+    with pytest.raises(ValueError):
+        manual.create("Dubbel", "BE99 0000 0000 0099", 0)

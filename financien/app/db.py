@@ -319,9 +319,20 @@ def q1(sql: str, params=()):
         return get_conn().execute(sql, params).fetchone()
 
 
+MIGRATIONS = {
+    # tabel: [(kolom, definitie)]
+    "accounts": [("manual", "INTEGER DEFAULT 0"), ("anchor_cents", "INTEGER"), ("anchor_date", "TEXT")],
+}
+
+
 def init() -> None:
     with tx() as c:
         c.executescript(SCHEMA)
+        for table, cols in MIGRATIONS.items():
+            have = {r[1] for r in c.execute(f"PRAGMA table_info({table})")}
+            for name, definition in cols:
+                if name not in have:
+                    c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
         for k, v in DEFAULT_SETTINGS.items():
             c.execute("INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)", (k, v))
         if c.execute("SELECT COUNT(*) FROM categories").fetchone()[0] == 0:

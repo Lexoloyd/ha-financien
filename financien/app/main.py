@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import budget, categorize, charts, db, eb, ha, icons, loans, sensors, startconfig, sync
+from . import budget, categorize, charts, db, eb, ha, icons, loans, manual, sensors, startconfig, sync
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("financien")
@@ -60,6 +60,10 @@ def _startup() -> None:
         url = sync.default_redirect_url()
         if url:
             db.set_setting("eb_redirect_url", url)
+    try:
+        manual.refresh()
+    except Exception:  # noqa: BLE001
+        log.exception("Handmatige rekeningen bijwerken mislukt")
     threading.Thread(target=sync.scheduler_loop, args=(_stop,), daemon=True).start()
     try:
         sensors.publish()
@@ -536,7 +540,8 @@ def settings_page(request: Request):
     log_rows = db.q("SELECT * FROM sync_log ORDER BY id DESC LIMIT 5")
     return render(request, "settings.html", s=s, accounts=budget.accounts(), consent=sync.consent_info(),
                   configured=eb.is_configured(), key_present=eb.key_path().exists(), log_rows=log_rows,
-                  loans=budget.loan_status(), default_redirect=sync.default_redirect_url())
+                  loans=budget.loan_status(), default_redirect=sync.default_redirect_url(),
+                  iban_suggestions=manual.iban_suggestions())
 
 
 @app.post("/instellingen/bank")
@@ -594,6 +599,34 @@ def settings_account(request: Request, acc_id: int, display_name: str = Form("")
                   (display_name.strip(), role, sh, 1 if hidden else 0, acc_id))
     categorize.apply_all(only_uncategorized=False)
     return go(request, "instellingen", "Rekening bijgewerkt")
+
+
+@app.post("/instellingen/handmatig")
+def settings_manual_add(request: Request, display_name: str = Form(""), iban: str = Form(""),
+                        saldo: str = Form(""), role: str = Form("spaar")):
+    cents = budget.parse_euro(saldo)
+    if cents is None:
+        return go(request, "instellingen", "Vul het huidige saldo in, bv. 1234,56")
+    if role not in ("spaar", "kids", "overig"):
+        role = "spaar"
+    try:
+        manual.create(display_name.strip() or "Spaarrekening", iban, cents, role)
+    except ValueError as e:
+        return go(request, "instellingen", str(e))
+    try:
+        sensors.publish()
+    except Exception:  # noqa: BLE001
+        log.exception("Sensoren publiceren mislukt")
+    return go(request, "instellingen", "Rekening toegevoegd. Het saldo volgt nu je overschrijvingen.")
+
+
+@app.post("/instellingen/handmatig/{acc_id}/saldo")
+def settings_manual_balance(request: Request, acc_id: int, saldo: str = Form("")):
+    cents = budget.parse_euro(saldo)
+    if cents is None:
+        return go(request, "instellingen", "Vul het saldo in, bv. 1234,56")
+    manual.set_balance(acc_id, cents)
+    return go(request, "instellingen", "Saldo bijgewerkt")
 
 
 @app.post("/instellingen/algemeen")
