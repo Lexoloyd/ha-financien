@@ -88,6 +88,13 @@
   <form method="post" action="instellingen/algemeen">
     <div class="fields">
       <div><label>Naam partner</label><input type="text" name="partner_name" value="{{ s.partner_name }}"></div>
+      <div class="full"><label>Standaardverdeling bij delen</label>
+        <div class="split" data-split>
+      <input type="range" name="partner_my_share" min="0" max="100" step="5" value="{{ default_share }}" aria-label="Mijn deel in procent">
+      <div class="split-labels"><span>Jij <b data-me>{{ default_share }}</b>%</span><span>{{ partner }} <b data-other></b>%</span></div>
+      <div class="split-presets">{% for p in (50, 60, 70) %}<button type="button" class="ghost small" data-preset="{{ p }}">{{ p }}/{{ 100 - p }}</button>{% endfor %}</div>
+    </div>
+        <p class="small muted">Geldt voor nieuwe gedeelde betalingen. Per betaling kun je het nog aanpassen.</p></div>
       <div><label>IBAN partner</label><input type="text" name="partner_iban" value="{{ s.partner_iban }}" placeholder="BE.."></div>
       <div><label>Periode start op dag</label><input type="number" name="period_start_day" min="1" max="28" value="{{ s.period_start_day }}"></div>
       <div><label>Synchroniseer om (uren)</label><input type="text" name="sync_hours" value="{{ s.sync_hours }}"></div>

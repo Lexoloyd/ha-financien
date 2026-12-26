@@ -130,6 +130,31 @@ def test_guiltfree_counts_only_my_variable_spending():
     assert spend["Abonnementen"] == 999
 
 
+def test_guiltfree_keeps_unknown_and_card_statement_apart():
+    db.set_setting("plan_guiltfree_cents", 10000)
+    me = add_account("persoonlijk", iban="BE01")
+    add_tx(me, -2000, "PIZZA HUT")                       # variabel, telt
+    add_tx(me, -3000, "ONBEKENDE WINKEL")                # niet ingedeeld, apart
+    add_tx(me, -40000, "AFREKENING KAART MASTERCARD")    # kredietkaart te splitsen, apart
+    categorize.apply_all()
+    gf = budget.guiltfree(budget.period_for())
+    assert gf["spent"] == 2000
+    assert gf["pending"] == 3000 + 40000
+    assert gf["remaining"] == 8000
+
+
+def test_default_share_from_setting():
+    db.set_setting("partner_my_share", 60)
+    assert budget.default_share() == 0.6
+    me = add_account()
+    t = add_tx(me, -10000, "RESTAURANT")
+    with db.tx() as c:
+        c.execute("UPDATE transactions SET my_share = ? WHERE id = ?", (budget.default_share(), t))
+    assert budget.partner_balance() == 4000   # partner betaalt 40% terug
+    db.set_setting("partner_my_share", "onzin")
+    assert budget.default_share() == 0.5
+
+
 def test_partner_balance_and_settlement():
     me = add_account()
     t = add_tx(me, -6000, "RESTAURANT")

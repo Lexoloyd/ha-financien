@@ -88,6 +88,7 @@ def render(request: Request, name: str, **ctx) -> HTMLResponse:
         "base": base_path(request) + "/",
         "msg": request.query_params.get("msg"),
         "partner": db.get_setting("partner_name", "Partner"),
+        "default_share": round(budget.default_share() * 100),
         "today": date.today(),
     })
     return templates.TemplateResponse(request, name, ctx)
@@ -198,7 +199,7 @@ def transaction_save(request: Request, tx_id: int, category_id: str = Form(""), 
         try:
             share = max(0.0, min(1.0, float(my_share.replace(",", ".")) / 100))
         except ValueError:
-            share = 0.5
+            share = budget.default_share()
     pid = int(pot_id) if pot_id else None
     msg = "Opgeslagen"
     with db.tx() as c:
@@ -369,9 +370,10 @@ def share_page(request: Request):
 async def share_mark(request: Request):
     form = await request.form()
     ids = [int(v) for k, v in form.multi_items() if k == "tx"]
+    share = budget.default_share()
     with db.tx() as c:
         for i in ids:
-            c.execute("UPDATE transactions SET my_share = 0.5 WHERE id = ?", (i,))
+            c.execute("UPDATE transactions SET my_share = ? WHERE id = ?", (share, i))
     return go(request, "delen", f"{len(ids)} betaling(en) gedeeld")
 
 
@@ -384,7 +386,7 @@ def share_partner_add(request: Request, description: str = Form(...), amount: st
     try:
         share = max(0.0, min(1.0, float(my_share.replace(",", ".")) / 100))
     except ValueError:
-        share = 0.5
+        share = budget.default_share()
     with db.tx() as c:
         c.execute("INSERT INTO partner_expenses(date, description, amount_cents, my_share, category_id) VALUES (?,?,?,?,?)",
                   (datum or date.today().isoformat(), description, cents, share, int(category_id) if category_id else None))
@@ -530,8 +532,11 @@ def settings_account(request: Request, acc_id: int, display_name: str = Form("")
 
 @app.post("/instellingen/algemeen")
 def settings_general(request: Request, partner_name: str = Form(""), partner_iban: str = Form(""),
-                     period_start_day: str = Form("1"), sync_hours: str = Form("7,19")):
+                     period_start_day: str = Form("1"), sync_hours: str = Form("7,19"),
+                     partner_my_share: str = Form("")):
     db.set_setting("partner_name", partner_name.strip() or "Partner")
+    if partner_my_share.strip().isdigit():
+        db.set_setting("partner_my_share", max(0, min(100, int(partner_my_share))))
     db.set_setting("partner_iban", categorize.norm_iban(partner_iban))
     try:
         db.set_setting("period_start_day", max(1, min(28, int(period_start_day))))

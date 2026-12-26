@@ -40,3 +40,14 @@ document.querySelectorAll('[data-toggle]').forEach((cb) => {
   const sync = () => { if (target) target.style.display = cb.checked ? '' : 'none'; };
   cb.addEventListener('change', sync); sync();
 });
+
+// Schuifregelaar voor de verdeling met de partner
+document.querySelectorAll('[data-split]').forEach((box) => {
+  const range = box.querySelector('input[type=range]');
+  const me = box.querySelector('[data-me]');
+  const other = box.querySelector('[data-other]');
+  const sync = () => { me.textContent = range.value; other.textContent = 100 - Number(range.value); };
+  range.addEventListener('input', sync);
+  box.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => { range.value = b.dataset.preset; sync(); }));
+  sync();
+});

@@ -15,6 +15,7 @@ def publish() -> None:
         **eur, "friendly_name": "Guilt-free nog over", "icon": "mdi:emoticon-happy-outline",
         "budget": round(gf["budget"] / 100, 2), "uitgegeven": round(gf["spent"] / 100, 2),
         "dagen_over": gf["days_left"], "per_dag": round(gf["per_day"] / 100, 2),
+        "nog_te_bekijken": round(gf["pending"] / 100, 2),
     })
     ha.set_state("sensor.financien_vermogen", round(nw["mine"] / 100, 2), {
         **eur, "friendly_name": "Vermogen (bank)", "icon": "mdi:bank", "state_class": "total",

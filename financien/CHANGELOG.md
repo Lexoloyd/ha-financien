@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Guilt-free telt niet-ingedeelde betalingen en een nog niet gesplitste kredietkaartafrekening niet meer mee. Ze staan apart als "nog te bekijken".
+- Schuifregelaar voor de verdeling met je partner (50/50, 60/40, ...), per betaling en als standaard in Instellingen.
+- Meer ingebouwde regels voor Belgische winkels; terugbetalingen van het ziekenfonds worden herkend.
+
 ## 0.2.0
 
 - Melding in Home Assistant zodra je loon binnen is.

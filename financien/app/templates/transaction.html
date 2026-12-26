@@ -42,8 +42,12 @@
   {% if t.role != 'gezamenlijk' %}
   <label class="check"><input type="checkbox" name="shared" value="1" data-toggle="sharebox" {{ 'checked' if t.my_share is not none }}> Gedeeld met {{ partner }}</label>
   <div id="sharebox">
-    <label>Mijn deel (%)</label>
-    <input type="number" name="my_share" min="0" max="100" step="1" value="{{ ((t.my_share if t.my_share is not none else 0.5) * 100)|round|int }}">
+    <label>Verdeling</label>
+    <div class="split" data-split>
+      <input type="range" name="my_share" min="0" max="100" step="5" value="{{ ((t.my_share * 100) if t.my_share is not none else default_share)|round|int }}" aria-label="Mijn deel in procent">
+      <div class="split-labels"><span>Jij <b data-me>{{ ((t.my_share * 100) if t.my_share is not none else default_share)|round|int }}</b>%</span><span>{{ partner }} <b data-other></b>%</span></div>
+      <div class="split-presets">{% for p in (50, 60, 70) %}<button type="button" class="ghost small" data-preset="{{ p }}">{{ p }}/{{ 100 - p }}</button>{% endfor %}</div>
+    </div>
   </div>
   {% endif %}
 

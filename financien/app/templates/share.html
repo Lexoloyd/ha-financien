@@ -55,7 +55,11 @@
         <div class="full"><label>Omschrijving</label><input type="text" name="description" required placeholder="bv. Ikea"></div>
         <div><label>Totaalbedrag</label><input type="text" inputmode="decimal" name="amount" required placeholder="0,00"></div>
         <div><label>Datum</label><input type="date" name="datum" value="{{ today.isoformat() }}"></div>
-        <div><label>Mijn deel (%)</label><input type="number" name="my_share" min="0" max="100" value="50"></div>
+        <div class="full"><label>Verdeling</label><div class="split" data-split>
+      <input type="range" name="my_share" min="0" max="100" step="5" value="{{ default_share }}" aria-label="Mijn deel in procent">
+      <div class="split-labels"><span>Jij <b data-me>{{ default_share }}</b>%</span><span>{{ partner }} <b data-other></b>%</span></div>
+      <div class="split-presets">{% for p in (50, 60, 70) %}<button type="button" class="ghost small" data-preset="{{ p }}">{{ p }}/{{ 100 - p }}</button>{% endfor %}</div>
+    </div></div>
         <div><label>Categorie</label>
           <select name="category_id"><option value="">—</option>
             {% for label, cats in groups %}{% if cats and label in ('Variabele kosten', 'Vaste kosten') %}<optgroup label="{{ label }}">{% for c in cats %}<option value="{{ c.id }}">{{ c.icon }} {{ c.name }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}

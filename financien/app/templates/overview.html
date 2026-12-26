@@ -49,6 +49,7 @@
   {{ bar(gf.pct, 'bad' if gf.remaining < 0 else ('warn' if gf.ahead > 0 else ''), gf.pace_pct if is_current else None) }}
   <div class="row small muted">
     <span>{{ gf.spent|euro }} uitgegeven</span>
+    {% if gf.pending > 0 %}<span class="muted">+ {{ gf.pending|euro }} nog te bekijken (niet ingedeeld of kredietkaart te splitsen)</span>{% endif %}
     {% if is_current %}
       {% if gf.ahead > 0 %}<span class="warn">{{ gf.ahead|euro }} sneller dan gepland</span>
       {% else %}<span class="good">op schema</span>{% endif %}

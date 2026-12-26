@@ -127,3 +127,9 @@ nav.tabs a { flex: 1; text-align: center; color: var(--muted); font-size: 11px; 
 nav.tabs a b { font-size: 20px; font-weight: normal; filter: grayscale(1); opacity: .7; }
 nav.tabs a.on { color: var(--accent); font-weight: 600; }
 nav.tabs a.on b { filter: none; opacity: 1; }
+
+/* Verdeling met partner */
+.split { display: grid; gap: 6px; }
+.split input[type=range] { width: 100%; accent-color: var(--accent); }
+.split-labels { display: flex; justify-content: space-between; font-size: .9rem; }
+.split-presets { display: flex; gap: 6px; flex-wrap: wrap; }

@@ -7,6 +7,7 @@ from datetime import date, timedelta
 
 from . import db
 
+CARD_STATEMENT = "Kredietkaart (te splitsen)"
 OWN_ROLES = ("persoonlijk", "krediet")          # telt voor guilt-free
 SPEND_ROLES = ("persoonlijk", "krediet", "gezamenlijk", "spaar", "partner")
 
@@ -189,12 +190,29 @@ def spending_by_category(p: Period) -> list[dict]:
     return res
 
 
+def default_share() -> float:
+    """Mijn standaarddeel bij gedeelde betalingen (0..1), via de schuifregelaar in Instellingen."""
+    try:
+        return max(0.0, min(1.0, float(db.get_setting("partner_my_share") or 50) / 100))
+    except ValueError:
+        return 0.5
+
+
 def guiltfree(p: Period, today: date | None = None) -> dict:
+    """Vrij te besteden. Niet-gecategoriseerde betalingen en een nog niet gesplitste
+    kredietkaartafrekening tellen niet mee, maar komen apart in 'pending'."""
     today = today or date.today()
     budget = db.get_int("plan_guiltfree_cents")
     spent = 0
+    pending = 0
     for ln in lines(p.start, p.end):
-        if ln["grp"] == "variabel" and ln["role"] in (*OWN_ROLES, "partner") and not ln["pot_id"]:
+        if ln["role"] not in (*OWN_ROLES, "partner") or ln["pot_id"]:
+            continue
+        if ln["category_id"] is None or ln["cat_name"] == CARD_STATEMENT:
+            if ln["amount"] < 0:
+                pending -= ln["amount"]
+            continue
+        if ln["grp"] == "variabel":
             spent -= ln["amount"]
     remaining = budget - spent
     elapsed = min(p.days, max(0, (today - p.start).days + 1)) if p.start <= today else 0
@@ -207,6 +225,7 @@ def guiltfree(p: Period, today: date | None = None) -> dict:
         "ahead": spent - expected,  # >0: sneller dan gepland
         "per_day": round(remaining / days_left) if days_left > 0 and remaining > 0 else 0,
         "days_left": days_left,
+        "pending": pending,
     }
 
 

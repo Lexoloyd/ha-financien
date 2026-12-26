@@ -209,9 +209,10 @@ DEFAULT_CATEGORIES = [
 DEFAULT_RULES = [
     *[(p, "Boodschappen", "uit") for p in (
         "COLRUYT", "DELHAIZE", "ALDI", "LIDL", "CARREFOUR", "OKAY ", "SPAR ",
-        "ALBERT HEIJN", "JUMBO", "INTERMARCHE", "BIOPLANET", "CRU ")],
+        "ALBERT HEIJN", "JUMBO", "INTERMARCHE", "BIOPLANET", "CRU ", "CO&GO",
+        "PROXY ", "CRF MKT", "BAKKERIJ", "SLAGERIJ")],
     *[(p, "Restaurant & takeaway", "uit") for p in (
-        "TAKEAWAY", "UBER EATS", "UBER *EATS", "DELIVEROO", "PIZZA HUT", "DOMINO",
+        "TAKEAWAY", "UBER EATS", "UBER *EATS", "UBER * EATS", "DELIVEROO", "PIZZA HUT", "DOMINO",
         "MCDONALD", "BURGER KING", "QUICK ", "EXKI", "STARBUCKS", "FRITUUR")],
     *[(p, "Nutsvoorzieningen", "uit") for p in (
         "FARYS", "DE WATERGROEP", "PIDPA", "WATER-LINK", "ENGIE", "LUMINUS",
@@ -224,30 +225,33 @@ DEFAULT_RULES = [
     *[(p, "Verzekeringen", "uit") for p in (
         "ETHIAS", "AXA ", "AG INSURANCE", "BALOISE", "DVV ", "KBC VERZEKERING",
         "P&V", "ALLIANZ", "VIVIUM", "FEDERALE VERZEKERING")],
-    *[(p, "Ziekenfonds", "uit") for p in (
+    *[(p, "Ziekenfonds", "alle") for p in (
         "CHRISTELIJKE MUTUALITEIT", "HELAN", "SOLIDARIS", "PARTENA ZIEKENFONDS",
         "LIBERALE MUTUALITEIT", "ZORGKAS", "VLAAMSE SOCIALE BESCHERMING")],
     *[(p, "Belastingen", "uit") for p in ("FOD FINANCIEN", "SPF FINANCES", "VLABEL", "VERKEERSBELASTING")],
     *[(p, "Belastingteruggave", "in") for p in ("FOD FINANCIEN", "SPF FINANCES")],
     *[(p, "Brandstof & vervoer", "uit") for p in (
-        "SHELL", "Q8 ", "ESSO", "DATS 24", "DATS24", "LUKOIL", "TEXACO", "GABRIELS",
+        "SHELL", "Q8 ", "ESSO", "TOTALENERGIES", "EASYPARK", "DATS 24", "DATS24", "LUKOIL", "TEXACO", "GABRIELS",
         "NMBS", "SNCB", "DE LIJN", "STIB", "4411", "PARKING", "INTERPARKING", "CARWASH")],
     *[(p, "Huis & tuin", "uit") for p in ("IKEA", "BRICO", "GAMMA", "HUBO", "PRAXIS", "AVEVE", "ACTION ")],
-    *[(p, "Kleding", "uit") for p in ("ZEEMAN", "H&M", "ZALANDO", "PRIMARK", "C&A", "JBC", "DECATHLON", "VINTED")],
-    *[(p, "Shopping", "uit") for p in ("BOL.COM", "AMAZON", "COOLBLUE", "MEDIAMARKT", "VANDEN BORRE", "KREFEL", "ALIEXPRESS", "TEMU")],
-    *[(p, "Gezondheid", "uit") for p in ("APOTHEEK", "PHARMACIE", "FARMACIE", "TANDARTS", "HUISARTS")],
-    *[(p, "Kids", "uit") for p in ("DREAMLAND", "DREAMBABY", "PLOPSA", "SPEELZ", "BOEKENVOORDEEL")],
+    *[(p, "Kleding", "uit") for p in ("ZEEMAN", "H&M", "ZALANDO", "ZARA", "TORFS", "PRIMARK", "C&A", "JBC", "DECATHLON", "VINTED")],
+    *[(p, "Shopping", "uit") for p in ("BOL.COM", "AMAZON", "COOLBLUE", "HEMA ", "MEDIAMARKT", "VANDEN BORRE", "KREFEL", "ALIEXPRESS", "TEMU")],
+    *[(p, "Gezondheid", "uit") for p in ("APOTHEEK", "APOTHEKEN", "PHARMACIE", "FARMACIE", "TANDARTS", "HUISARTS",
+                                               "KRUIDVAT", "MEDI-MARKET", "BENU ")],
+    *[(p, "Vrije tijd & uitstappen", "uit") for p in ("KINEPOLIS", "WEEZEVENT", "KLIMZAAL", "BOULDER")],
+    *[(p, "Kids", "uit") for p in ("DREAMLAND", "DREAMBABY", "PLOPSA", "SPEELZ", "BOEKENVOORDEEL", "OKIDOKI")],
     *[(p, "Beleggen", "alle") for p in ("DEGIRO", "FLATEX")],
     *[(p, "Kredietkaart (te splitsen)", "uit") for p in ("KREDIETKAART", "CREDIT CARD", "CARTE DE CREDIT", "MASTERCARD AFREKENING", "AFREKENING KAART")],
     *[(p, "Rekeningkosten", "uit") for p in ("BEHEERSKOSTEN", "KOSTEN REKENING", "BIJDRAGE PAKKET", "MAANDBIJDRAGE")],
     *[(p, "Hypotheek", "uit") for p in ("WOONKREDIET", "HYPOTHECAIR")],
-    *[(p, "Loon", "in") for p in ("LOON", "SALARIS", "WEDDE", "RVA ", "ONEM", "AANMOEDIGINGSPREMIE", "VLAAMSE OVERHEID")],
+    *[(p, "Loon", "in") for p in ("LOON", "SALARIS", "WEDDE", "RVA ", "R.V.A.", "ONEM", "AANMOEDIGINGSPREMIE", "VLAAMSE OVERHEID")],
     *[(p, "Groeipakket", "in") for p in ("GROEIPAKKET", "FONS", "INFINO", "KIDSLIFE", "MYFAMILY", "PARENTIA")],
 ]
 
 DEFAULT_SETTINGS = {
     "partner_name": "Partner",
     "partner_iban": "",
+    "partner_my_share": "50",
     "period_start_day": "1",
     "plan_salary_cents": "0",
     "plan_bijdrage_cents": "0",
