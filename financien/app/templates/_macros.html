@@ -1,3 +1,34 @@
 {% macro bar(pct, cls="", marker=None) -%}
-  <div class="bar {{ cls }}"><span style="width: {{ [pct, 100]|min if pct and pct > 0 else 0 }}%"></span>{% if marker is not none %}<i style="left: {{ marker }}%"></i>{% endif %}</div>
-  {%- endmacro %}
+  <span class="bar {{ cls }}"><span style="width: {{ [pct, 100]|min if pct and pct > 0 else 0 }}%"></span>{% if marker is not none %}<i style="left: {{ marker }}%"></i>{% endif %}</span>
+{%- endmacro %}
+
+{% macro icon(name, cls="ic") -%}<svg class="{{ cls }}" aria-hidden="true"><use href="#i-{{ name }}"/></svg>{%- endmacro %}
+
+{% macro catico(name, grp=None, open=False) -%}
+  {%- set ic = name|catic(grp) -%}
+  <span class="ico {{ 'is-open' if open }}" style="--t: var({{ ic|tint }})"><svg class="ic" aria-hidden="true"><use href="#i-{{ 'tag' if open else ic }}"/></svg></span>
+{%- endmacro %}
+
+{# Schuifregelaar per betaling: 100 = alleen jij, 0 = alles voor je partner #}
+{% macro share_line(t, partner) -%}
+  {%- set v = ((t.my_share * 100)|round|int) if t.my_share is not none else 100 -%}
+  <form class="share-line" data-share-tx="{{ t.id }}" action="api/transacties/{{ t.id }}/deel" method="post">
+    <input class="range range-sm" type="range" name="my_share" min="0" max="100" step="10" value="{{ v }}" style="--v: {{ v }}%"
+           aria-label="Jouw deel van {{ t.counterparty or t.description or 'deze betaling' }}, in procent">
+    <output aria-live="polite"></output>
+  </form>
+{%- endmacro %}
+
+{% macro txrow(t, partner, href, slider=True) -%}
+  <li class="txrow">
+    <a class="tx" href="{{ href }}">
+      {{ catico(t.cat_name, t.grp, open=(t.category_id is none and not t.n_splits)) }}
+      <span class="tx-main">
+        <span class="tx-who">{{ t.counterparty or t.description or 'Onbekend' }}</span>
+        <span class="tx-sub">{% if t.n_splits %}Gesplitst in {{ t.n_splits }} delen{% else %}{{ t.cat_name or 'Kies een categorie' }}{% endif %}{% if t.pot_name %}<span class="pill">uit {{ t.pot_name }}</span>{% endif %}</span>
+      </span>
+      <span class="tx-right"><span class="tx-amt num {{ 'is-in' if t.amount_cents > 0 }}">{{ t.amount_cents|euros }}</span></span>
+    </a>
+    {% if slider and t.amount_cents < 0 and t.role != 'gezamenlijk' %}{{ share_line(t, partner) }}{% endif %}
+  </li>
+{%- endmacro %}

@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-{% from "_macros.html" import bar %}
+{% from "_macros.html" import bar, icon %}
 {% block title %}Loondag{% endblock %}
-{% block actions %}<a class="btn ghost small" href="potjes">Potjes</a>{% endblock %}
+{% block actions %}<a class="btn ghost small" href="plan">Naar Plan</a>{% endblock %}
 {% block content %}
-<p class="small muted" style="margin: 0 4px 12px">Periode {{ p.label }}. Elke maand: loon binnen → verdelen → klaar.</p>
+<p class="small muted" style="margin: 0 4px 12px">Periode {{ p.label }}. Elke maand: loon binnen, verdelen, klaar.</p>
 
 <section class="card">
-  <h2>1 · Overschrijvingen deze periode</h2>
+  <h2>Overschrijvingen deze periode</h2>
   {% if checklist %}
   <div class="stack">
   {% for c in checklist %}
     <div class="check-item {{ 'done' if c.done else '' }}">
-      <span class="tick">{{ '✓' if c.done else '' }}</span>
-      <span class="grow">{{ c.icon }} {{ c.label }}</span>
-      <span class="num small">{{ c.actual|euro }} <span class="muted">/ {{ c.expected|euro }}</span></span>
+      <span class="tick">{% if c.done %}{{ icon('check') }}{% endif %}</span>
+      <span class="grow">{{ c.label }}</span>
+      <span class="num small">{{ c.actual|euro }} <span class="muted">van {{ c.expected|euro }}</span></span>
     </div>
   {% endfor %}
   </div>
@@ -24,16 +24,16 @@
 </section>
 
 <section class="card">
-  <h2>2 · Verdeel over je potjes</h2>
+  <h2>Verdeel over je potjes</h2>
   {% if pp.rows %}
   <form method="post" action="loondag/verdeel">
     <table>
       <tr><th>Potje</th><th class="right">Nodig</th><th class="right" style="width: 110px">Nu</th></tr>
       {% for r in pp.rows %}
       <tr>
-        <td>{{ r.icon }} {{ r.name }}
+        <td>{{ r.name }}
           <div class="small muted">
-            {% if r.done %}doel bereikt ✓
+            {% if r.done %}doel bereikt
             {% elif r.added_this_period %}al {{ r.added_this_period|euro0 }} deze periode
             {% elif r.bucket == 'vast' %}vaste reserve{% elif r.target_date %}tegen {{ r.target_date|nicedatey }}{% endif %}
           </div>
@@ -54,20 +54,20 @@
   {% endif %}
 </section>
 
-<section class="card">
-  <h2>3 · Je loonverdeling</h2>
+<section class="card" id="plan">
+  <h2>Je loonverdeling</h2>
   <form method="post" action="loondag/plan">
     <label>Netto loon (+ uitkeringen)</label>
     <input type="text" inputmode="decimal" name="salary" value="{{ plan.salary|plain }}">
     <table style="margin-top: 12px">
       <tr><th>Potje</th><th class="right">%</th><th class="right" style="width: 120px">Bedrag</th></tr>
       {% set rows = [
-        ('bijdrage', '🏠 Bijdrage gezamenlijke rekening'),
-        ('eigenvast', '🔁 Eigen vaste kosten'),
-        ('kids', '👧 Sparen kids'),
-        ('doelen', '🎯 Spaardoelen'),
-        ('beleggen', '📈 Beleggen'),
-        ('guiltfree', '😊 Guilt-free spending'),
+        ('bijdrage', 'Bijdrage gezamenlijke rekening'),
+        ('eigenvast', 'Eigen vaste kosten'),
+        ('kids', 'Sparen kinderen'),
+        ('doelen', 'Spaardoelen'),
+        ('beleggen', 'Beleggen'),
+        ('guiltfree', 'Vrij te besteden'),
       ] %}
       {% for key, label in rows %}
       <tr>
@@ -76,7 +76,7 @@
         <td><input type="text" inputmode="decimal" name="{{ key }}" value="{{ plan[key]|plain }}"></td>
       </tr>
       {% if key == 'eigenvast' and plan.reserve %}
-      <tr><td>🗓️ Reserve jaarlijkse kosten <div class="small muted">uit je potjes met type 'vaste reserve'</div></td>
+      <tr><td>Reserve jaarlijkse kosten <div class="small muted">uit je potjes met type 'vaste reserve'</div></td>
         <td class="right small muted num">{{ ((100 * plan.reserve / plan.salary)|round(1)) if plan.salary else '–' }}</td>
         <td class="right num">{{ plan.reserve|euro }}</td></tr>
       {% endif %}

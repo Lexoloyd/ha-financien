@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bar, icon %}
+{% block title %}Vermogen{% endblock %}
+{% block width %}is-wide{% endblock %}
+{% block head %}{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="view-head"><h1>Vermogen</h1></div>
+  <div class="cols">
+    <div class="col">
+      <section class="region" data-region="worth" aria-labelledby="h-worth">
+        <p class="free-label" id="h-worth">Jouw deel van je rekeningen, zonder huis en zonder de kinderen</p>
+        <p class="free-figure figure">{{ nw.mine|euro0 }}</p>
+        {% if history|length > 1 %}
+        {% set delta = history[-1].cents - history[0].cents %}
+        <dl class="stats">
+          <div><dt>Sinds {{ history[0].date|nicedatey }}</dt><dd class="num {{ 'is-in' if delta > 0 }}">{{ delta|euros }}</dd></div>
+          {% if history|length > 2 %}{% set mdelta = history[-1].cents - history[-2].cents %}
+          <div><dt>Deze maand</dt><dd class="num {{ 'is-in' if mdelta > 0 }}">{{ mdelta|euros }}</dd></div>{% endif %}
+        </dl>
+        <div class="chart" data-chart="worth" role="img" aria-label="Verloop van je vermogen: {{ history[0].cents|euro0 }} op {{ history[0].date|nicedatey }}, nu {{ history[-1].cents|euro0 }}.">
+          <script type="application/json">{{ {"act": history}|tojson }}</script>
+        </div>
+        <details class="tbl-toggle"><summary>Toon als tabel</summary>
+          <table class="tbl"><thead><tr><th scope="col">Datum</th><th scope="col" class="num">Vermogen</th></tr></thead>
+            <tbody>{% for h in history %}<tr><td>{{ h.date|nicedatey }}</td><td class="num">{{ h.cents|euro0 }}</td></tr>{% endfor %}</tbody></table>
+        </details>
+        {% endif %}
+      </section>
+
+      <section class="region" aria-labelledby="h-acc">
+        <div class="region-head"><h2 id="h-acc">Rekeningen</h2><a href="instellingen">Beheren</a></div>
+        {% if accounts %}
+        <ul class="rows">
+          {% for a in accounts if a.role != 'kids' %}
+          <li><span><span class="row-name">{{ a.display_name }}</span>
+            <span class="row-sub">{{ ROLE_LABELS.get(a.role, a.role) }}{% if a.share is not none and a.share < 1 %}, jouw deel {{ (a.share * 100)|round|int }}&nbsp;% van {{ a.balance_cents|euro0 }}{% endif %}{% if a.role == 'krediet' %}, telt niet mee{% endif %}</span></span>
+            <span class="num {{ 'is-neg' if (a.balance_cents or 0) < 0 }}">{{ ((a.balance_cents or 0) * (a.share if a.share is not none else 1))|round|int|euro0 }}</span></li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="state-msg">Nog geen rekeningen gekoppeld.</p>
+        {% endif %}
+      </section>
+
+      <section class="region" aria-labelledby="h-inv">
+        <div class="region-head"><h2 id="h-inv">Beleggingen</h2></div>
+        <p class="state-msg">Je DEGIRO-portefeuille volgt nog. Zodra je overzicht kan worden ingeladen, komt hier de koersgrafiek van je ETF's.</p>
+      </section>
+    </div>
+
+    <div class="col">
+      {% for l in loans %}
+      <section class="region" data-region="loan" aria-labelledby="h-loan-{{ l.id }}">
+        <div class="region-head"><h2 id="h-loan-{{ l.id }}">{{ l.name }}</h2></div>
+        <p class="loan-line"><span class="owe-figure num">{{ l.my_balance|euro0 }}</span><span>nog af te lossen, jouw deel</span></p>
+        <span class="bar bar-loan" role="img" aria-label="{{ l.paid_pct|pct }} afgelost"><span style="width: {{ l.paid_pct }}%"></span></span>
+        <dl class="stats">
+          <div><dt>Afgelost</dt><dd class="num">{{ l.paid_pct|pct }}</dd></div>
+          <div><dt>Per maand</dt><dd class="num">{{ (l.monthly * l.share)|round|int|euro0 }}</dd></div>
+          <div><dt>Klaar in</dt><dd class="num">{{ l.end_date[:4] }}</dd></div>
+        </dl>
+        <p class="hint">Nog {{ l.payments_left }} maanden. Nog {{ l.my_interest_left|euro0 }} intrest te betalen, jouw deel.</p>
+      </section>
+      {% else %}
+      <section class="region" data-region="loan" aria-labelledby="h-loan">
+        <div class="region-head"><h2 id="h-loan">Hypotheek</h2></div>
+        <p class="state-msg">Nog geen aflossingstabel. <a class="link" href="instellingen">Laad ze in</a> om je voortgang te zien.</p>
+      </section>
+      {% endfor %}
+
+      <section class="region kids" aria-labelledby="h-kids">
+        <div class="region-head"><h2 id="h-kids">Voor de kinderen</h2><span class="region-note num">{{ nw.kids|euro0 }}</span></div>
+        {% set kids = accounts|selectattr('role', 'equalto', 'kids')|list %}
+        {% if kids %}
+        <ul class="rows">
+          {% for a in kids %}<li><span><span class="row-name">{{ a.display_name }}</span></span><span class="num">{{ (a.balance_cents or 0)|euro0 }}</span></li>{% endfor %}
+        </ul>
+        <p class="hint">Telt niet mee in jouw vermogen.</p>
+        {% else %}
+        <p class="state-msg">Nog geen rekeningen voor de kinderen. Zet een rekening op soort Kids in Instellingen.</p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

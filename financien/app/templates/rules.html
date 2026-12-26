@@ -15,7 +15,7 @@
       <div><label>Tekst</label><input type="text" name="pattern" required></div>
       <div><label>Richting</label><select name="sign"><option value="alle">in en uit</option><option value="uit">uitgaven</option><option value="in">inkomsten</option></select></div>
       <div><label>Dan categorie</label>
-        <select name="category_id" required>{% for label, cats in groups %}{% if cats %}<optgroup label="{{ label }}">{% for c in cats %}<option value="{{ c.id }}">{{ c.icon }} {{ c.name }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select></div>
+        <select name="category_id" required>{% for label, cats in groups %}{% if cats %}<optgroup label="{{ label }}">{% for c in cats %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select></div>
     </div>
     <button class="block">Toevoegen</button>
   </form>
@@ -32,8 +32,8 @@
     {% for r in rules %}
     <tr>
       <td class="small">{% if r.field == 'iban' %}IBAN {% endif %}<code>{{ r.pattern }}</code>{% if r.sign != 'alle' %} <span class="pill">{{ r.sign }}</span>{% endif %}{% if r.builtin %} <span class="pill">standaard</span>{% endif %}</td>
-      <td class="small">{{ r.icon }} {{ r.cat_name }}</td>
-      <td class="right"><form method="post" action="instellingen/regels/{{ r.id }}/verwijder" class="inline"><button class="danger" title="Verwijderen">✕</button></form></td>
+      <td class="small">{{ r.cat_name }}</td>
+      <td class="right"><form method="post" action="instellingen/regels/{{ r.id }}/verwijder" class="inline"><button class="danger" aria-label="Verwijderen"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></form></td>
     </tr>
     {% endfor %}
   </table>

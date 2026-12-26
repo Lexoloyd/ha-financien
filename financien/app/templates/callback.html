@@ -22,7 +22,7 @@
   <h1 id="title">Bijna klaar…</h1>
   <p id="text" class="muted">Je bank gaf toestemming. Is Financiën nog open in een ander tabblad, dan rondt het de koppeling vanzelf af en mag je dit tabblad sluiten.</p>
   <div id="manual" style="display:none">
-    <p class="muted">Lukt het niet automatisch? Kopieer deze code en plak ze in Financiën → Meer → Bank → <b>Code plakken</b>.</p>
+    <p class="muted">Lukt het niet automatisch? Kopieer deze code en plak ze in Financiën, Instellingen, Bank, <b>Code plakken</b>.</p>
     <code id="code"></code>
     <button id="copy">Kopieer code</button>
   </div>
@@ -46,7 +46,7 @@
     document.getElementById("manual").style.display = "";
     document.getElementById("copy").onclick = function () {
       (navigator.clipboard ? navigator.clipboard.writeText(full) : Promise.reject()).then(function () {
-        document.getElementById("copy").textContent = "Gekopieerd ✓";
+        document.getElementById("copy").textContent = "Gekopieerd";
       }, function () {
         var r = document.createRange(); r.selectNodeContents(document.getElementById("code"));
         var s = getSelection(); s.removeAllRanges(); s.addRange(r);

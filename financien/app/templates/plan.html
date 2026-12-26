@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bar, icon %}
+{% block title %}Plan{% endblock %}
+{% block width %}is-wide{% endblock %}
+{% block head %}{% endblock %}
+{% block content %}
+{% set all_done = checklist and (checklist|selectattr('done')|list|length == checklist|length) %}
+<div class="page">
+  <div class="view-head">
+    <div><h1>Plan voor {{ p.label }}</h1></div>
+    <div class="head-actions">
+      <a class="btn ghost small" href="loondag#plan">Verdeling aanpassen</a>
+      <a class="btn ghost small" href="potjes#bewerk">{{ icon('plus') }}Nieuw potje</a>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="col">
+      <section class="region" aria-labelledby="h-slip">
+        <div class="region-head"><h2 id="h-slip">Loondag</h2></div>
+        {% if plan.salary %}
+        <div class="slip slip-plan {{ 'is-stamped' if all_done }}">
+          <div class="slip-top"><span>Loon {{ p.label }}</span><span class="num">{{ plan.salary|euro0 }}</span></div>
+          <ul class="slip-rows">
+            {% set rows = [('bijdrage', 'Gezamenlijke rekening'), ('eigenvast', 'Eigen vaste kosten'), ('reserve', 'Reserve jaarlijkse kosten'),
+                           ('kids', 'Sparen kinderen'), ('doelen', 'Spaardoelen'), ('beleggen', 'Beleggen'), ('guiltfree', 'Vrij te besteden')] %}
+            {% for key, label in rows %}{% if plan[key] %}
+            <li class="{{ 'has-sub' if key == 'doelen' and pp.rows }}"><span>{{ label }}</span><span class="num">{{ plan[key]|euro0 }}</span>
+              {% if key == 'doelen' and pp.rows %}
+              <ul class="slip-sub">{% for r in pp.rows if r.bucket != 'vast' and r.suggest %}<li><span>{{ r.name }}</span><span class="num">{{ r.suggest|euro0 }}</span></li>{% endfor %}</ul>
+              {% endif %}
+            </li>
+            {% endif %}{% endfor %}
+          </ul>
+          <div class="slip-foot"><span>Niet verdeeld</span><span class="num {{ 'bad' if plan.unallocated < 0 }}">{{ plan.unallocated|euro0 }}</span></div>
+          {% if all_done %}<p class="stamp" role="status">Verdeeld<br>{{ p.label }}</p>{% endif %}
+        </div>
+        <div class="slip-actions">
+          {% if all_done %}<p class="hint">Alle overschrijvingen van deze periode zijn gebeurd.</p>
+          {% else %}<a class="btn" href="loondag">Verdeel loon</a><p class="hint">Elke maand hetzelfde plan, tenzij je het aanpast.</p>{% endif %}
+        </div>
+        {% else %}
+        <p class="state-msg">Nog geen loonverdeling. <a class="link" href="loondag#plan">Stel ze in</a> en je vrij budget rekent zichzelf uit.</p>
+        {% endif %}
+      </section>
+
+      {% if checklist %}
+      <section class="card" aria-labelledby="h-check">
+        <div class="card-head"><h2 id="h-check">Overschrijvingen deze periode</h2></div>
+        <div class="stack">
+          {% for c in checklist %}
+          <div class="check-item {{ 'done' if c.done }}">
+            <span class="tick">{% if c.done %}{{ icon('check') }}{% endif %}</span>
+            <span class="grow small">{{ c.label }}</span>
+            <span class="num small {{ '' if c.done else 'muted' }}">{{ c.actual|euro0 }} van {{ c.expected|euro0 }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        <p class="hint">Wordt vanzelf afgevinkt zodra de overschrijving op je rekening staat.</p>
+      </section>
+      {% endif %}
+    </div>
+
+    <div class="col">
+      <section class="region" aria-labelledby="h-pots">
+        <div class="region-head"><h2 id="h-pots">Potjes</h2><span class="region-note num">{{ pots_total|euro0 }} gespaard</span></div>
+        {% if pp.rows %}
+        {% if pots_total > 0 %}
+        <div class="pots-viz">
+          <div class="donut">
+            <svg viewBox="0 0 180 180" role="img" aria-label="Verdeling van {{ pots_total|euro0 }} over je potjes, details in de lijst ernaast">
+              {% for r in pp.rows if r.arc %}<path class="arc" d="{{ r.arc }}" style="fill: var({{ r.viz }})" tabindex="0" data-id="{{ r.id }}" data-tip-n="{{ r.name }}" data-tip-v="{{ r.balance|euro0 }}, {{ (100 * r.balance / pots_total)|round|int }} %" data-tip-k="{{ r.viz }}"></path>{% endfor %}
+            </svg>
+            <p class="donut-center"><span class="figure">{{ pots_total|euro0 }}</span><span>gespaard</span></p>
+          </div>
+          <ul class="legend">
+            {% for r in pp.rows %}
+            <li data-hl="{{ r.id }}"><i class="sw" style="background: var({{ r.viz }})" aria-hidden="true"></i><span class="legend-name">{{ r.name }}</span><span class="num legend-amt">{{ r.balance|euro0 }}</span><span class="num legend-pct">{{ ((100 * r.balance / pots_total)|round|int) if r.balance > 0 else 0 }}&nbsp;%</span></li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+        <div class="tray">
+          {% for r in pp.rows %}
+          {% set lvl = r.pct if r.pct is not none else 60 %}
+          <a class="plastic pot" href="potjes#pot-{{ r.id }}" style="--t: var({{ r.tint }}); --lvl: {{ lvl }}%">
+            <span class="pot-level" aria-hidden="true"></span>
+            <span class="pot-top"><i class="sw" style="background: var({{ r.viz }})" aria-hidden="true"></i><span class="pot-name">{{ r.name }}</span></span>
+            <span class="pot-saved num">{{ r.balance|euro0 }}</span>
+            <span class="pot-goal">{% if r.bucket == 'vast' %}Reserve voor jaarlijkse kosten{% elif r.done %}Doel bereikt{% elif r.target_cents %}van {{ r.target_cents|euro0 }}{% if r.target_date %}, {{ r.target_date|nicedatey }}{% endif %}{% else %}Zonder einddoel{% endif %}</span>
+            {% if r.need %}<span class="pot-month num">+{{ r.need|euro0 }} per maand</span>{% endif %}
+          </a>
+          {% endfor %}
+        </div>
+        {% if pp.unassigned %}<p class="hint">Op je spaarrekening staat {{ pp.unassigned|euro0 }} {{ 'nog niet in een potje' if pp.unassigned > 0 else 'te weinig voor wat in je potjes zit' }}.</p>{% endif %}
+        {% else %}
+        <p class="state-msg">Nog geen potjes. <a class="link" href="potjes#bewerk">Maak er een</a> voor je volgende doel.</p>
+        {% endif %}
+      </section>
+
+      <section class="card" aria-labelledby="h-catb">
+        <div class="card-head"><h2 id="h-catb">Budget per categorie</h2><a href="instellingen/categorieen">Aanpassen</a></div>
+        {% if budgets %}
+        <table class="tbl">
+          <thead><tr><th scope="col">Categorie</th><th scope="col" class="num">Budget</th><th scope="col" class="num">Deze periode</th></tr></thead>
+          <tbody>
+            {% for b in budgets %}
+            <tr><td>{{ icon(b.name|catic) }}{{ b.name }}</td><td class="num">{{ b.budget|euro0 }}</td><td class="num {{ 'bad' if b.over }}">{{ b.spent|euro0 }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="state-msg">Nog geen budgetten per categorie.</p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

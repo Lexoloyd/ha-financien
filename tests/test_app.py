@@ -143,6 +143,29 @@ def test_guiltfree_keeps_unknown_and_card_statement_apart():
     assert gf["remaining"] == 8000
 
 
+def test_upcoming_bills_and_balance_history():
+    from datetime import timedelta
+    today = date.today()
+    p = budget.period_for(today)
+    me = add_account("persoonlijk", iban="BE01", balance=100000)
+    prev_day = budget.add_months(p.start, -1) + timedelta(days=min(3, (p.end - p.start).days - 1))
+    with db.tx() as c:
+        c.execute("INSERT INTO transactions(account_id, booking_date, amount_cents, counterparty, description, category_id, ext_id) "
+                  "VALUES (?,?,?,?,?,?,?)", (me, prev_day.isoformat(), -4500, "TELECOMBEDRIJF", "abonnement", cat("Internet & GSM"), "x1"))
+    bills = budget.upcoming_bills(p, today)
+    due = budget.add_months(prev_day, 1)
+    if due < p.end and due >= today:
+        assert bills and bills[0]["who"] == "TELECOMBEDRIJF" and bills[0]["amount"] == 4500
+    hist = budget.balance_history(10, today)
+    assert hist["has"] and hist["points"][-1]["cents"] == 100000 and len(hist["points"]) == 11
+
+
+def test_donut_paths():
+    from app import charts
+    arcs = charts.donut([300, 0, 100])
+    assert arcs[0].startswith("M") and arcs[1] == "" and arcs[2].endswith("Z")
+
+
 def test_default_share_from_setting():
     db.set_setting("partner_my_share", 60)
     assert budget.default_share() == 0.6
@@ -350,7 +373,7 @@ def test_pages_render(eb_key):
     with TestClient(main.app) as client:
         h = {"X-Ingress-Path": "/api/hassio_ingress/abc"}
         for path in ["/", "/transacties", "/transacties?filter=nieuw", "/transacties/1", "/loondag", "/potjes",
-                     "/potjes?edit=1", "/delen", "/instellingen", "/instellingen/categorieen", "/instellingen/regels",
+                     "/potjes?edit=1", "/delen", "/plan", "/vermogen", "/instellingen", "/instellingen/categorieen", "/instellingen/regels",
                      "/bank/terug"]:
             r = client.get(path, headers=h)
             assert r.status_code == 200, (path, r.text[:500])
@@ -365,7 +388,17 @@ def test_pages_render(eb_key):
         r = client.post("/delen/partner", data={"description": "Ikea", "amount": "20", "my_share": "50"}, headers=h, follow_redirects=False)
         assert budget.partner_balance() == 617 - 1000
         r = client.get("/", headers=h)
-        assert "Jij bent" in r.text
+        assert "ben je Partner schuldig" in r.text
+        # Schuifregelaar per betaling: 60 % voor mij, 100 = niet gedeeld
+        r = client.post("/api/transacties/1/deel", data={"my_share": "60"}, headers=h)
+        assert r.status_code == 200 and r.json()["ok"] and r.json()["my_share"] == 60
+        assert db.q1("SELECT my_share FROM transactions WHERE id = 1")["my_share"] == 0.6
+        r = client.post("/api/transacties/1/deel", data={"my_share": "100"}, headers=h)
+        assert db.q1("SELECT my_share FROM transactions WHERE id = 1")["my_share"] is None
+        r = client.post("/api/standaardverdeling", data={"my_share": "70"}, headers=h)
+        assert r.json()["ok"] and budget.default_share() == 0.7
+        r = client.get("/transacties", headers=h)
+        assert 'data-share-tx="1"' in r.text
 
 
 def test_payday_notification_once_per_period(monkeypatch):

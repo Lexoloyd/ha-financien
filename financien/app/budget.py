@@ -76,6 +76,10 @@ class Period:
         return f"{nice_date(self.start)} – {nice_date(last)}"
 
     @property
+    def last_day(self) -> date:
+        return self.end - timedelta(days=1)
+
+    @property
     def days(self) -> int:
         return (self.end - self.start).days
 
@@ -471,3 +475,110 @@ def loan_status(today: date | None = None) -> list[dict]:
             "next": dict(future[0]) if future else None,
         })
     return res
+
+
+# --- Grafieken en vooruitblik --------------------------------------------------------
+
+def _balance_series(acc_ids: list[int], current: int, start: date, end: date, factor: dict | None = None) -> list[dict]:
+    """Dagsaldo van [start, end] terugrekenend vanaf het huidige saldo (som van de rekeningen)."""
+    if not acc_ids:
+        return []
+    marks = ",".join("?" * len(acc_ids))
+    rows = db.q(f"SELECT account_id, booking_date, amount_cents FROM transactions WHERE account_id IN ({marks}) "
+                f"AND booking_date > ?", (*acc_ids, start.isoformat()))
+    after: dict[str, int] = {}
+    for r in rows:
+        f = (factor or {}).get(r["account_id"], 1)
+        after[r["booking_date"]] = after.get(r["booking_date"], 0) + round(r["amount_cents"] * f)
+    out = []
+    d = end
+    bal = current - sum(v for k, v in after.items() if k > end.isoformat())
+    while d >= start:
+        out.append({"date": d.isoformat(), "cents": bal})
+        bal -= after.get(d.isoformat(), 0)
+        d -= timedelta(days=1)
+    return out[::-1]
+
+
+def balance_history(days: int = 30, today: date | None = None) -> dict:
+    """Saldo van je zichtrekening(en) de voorbije dagen."""
+    today = today or date.today()
+    accs = [a for a in accounts() if a["role"] == "persoonlijk"]
+    current = sum(a["balance_cents"] or 0 for a in accs)
+    pts = _balance_series([a["id"] for a in accs], current, today - timedelta(days=days), today)
+    return {"points": pts, "current": current, "has": bool(accs)}
+
+
+def upcoming_bills(p: Period | None = None, today: date | None = None) -> list[dict]:
+    """Vaste kosten van je eigen rekeningen die vorige periode afgingen en deze periode nog niet."""
+    today = today or date.today()
+    p = p or period_for(today)
+    prev = Period(add_months(p.start, -1), p.start)
+    rows = db.q(
+        """SELECT t.counterparty, t.booking_date, t.amount_cents, c.name AS cat_name, c.grp
+           FROM transactions t JOIN accounts a ON a.id = t.account_id
+           LEFT JOIN categories c ON c.id = t.category_id
+           WHERE a.role IN ('persoonlijk','krediet') AND a.hidden = 0 AND t.amount_cents < 0
+             AND c.grp = 'vast' AND t.booking_date >= ? AND t.booking_date < ? AND t.counterparty != ''""",
+        (prev.start.isoformat(), p.end.isoformat()),
+    )
+    seen_now = {r["counterparty"] for r in rows if r["booking_date"] >= p.start.isoformat()}
+    bills: dict[str, dict] = {}
+    for r in rows:
+        if r["booking_date"] >= p.start.isoformat() or r["counterparty"] in seen_now:
+            continue
+        d = date.fromisoformat(r["booking_date"])
+        due = add_months(d, 1)
+        if due < today:
+            due = today
+        if due >= p.end:
+            continue
+        b = bills.setdefault(r["counterparty"], {"who": r["counterparty"], "cat_name": r["cat_name"],
+                                                  "grp": r["grp"], "due": due, "amount": 0})
+        b["amount"] += -r["amount_cents"]
+    res = sorted(bills.values(), key=lambda b: b["due"])
+    for b in res:
+        b["days"] = (b["due"] - today).days
+        b["due"] = b["due"].isoformat()
+    return res
+
+
+def balance_projection(p: Period | None = None, today: date | None = None) -> list[dict]:
+    """Verwacht saldo zichtrekening tot het einde van de periode: komende vaste kosten,
+    nog niet gedane loondag-overschrijvingen en je resterende vrij budget, gespreid."""
+    today = today or date.today()
+    p = p or period_for(today)
+    hist = balance_history(0, today)
+    if not hist["has"]:
+        return []
+    bal = hist["current"]
+    bills: dict[str, int] = {}
+    for b in upcoming_bills(p, today):
+        bills[b["due"]] = bills.get(b["due"], 0) + b["amount"]
+    todo = sum(max(0, c["expected"] - c["actual"]) for c in payday_checklist(p) if c["label"] != "Loon ontvangen")
+    gf = guiltfree(p, today)
+    days = max(1, (p.end - today).days - 1)
+    daily = max(0, gf["remaining"]) / days
+    out = [{"date": today.isoformat(), "cents": bal}]
+    d = today + timedelta(days=1)
+    first = True
+    while d < p.end:
+        bal -= bills.get(d.isoformat(), 0) + daily + (todo if first else 0)
+        first = False
+        out.append({"date": d.isoformat(), "cents": round(bal)})
+        d += timedelta(days=1)
+    return out
+
+
+def networth_history(months: int = 12, today: date | None = None) -> list[dict]:
+    """Jouw deel van je bankrekeningen op de eerste van elke maand (zonder kids en kredietkaart)."""
+    today = today or date.today()
+    accs = [a for a in accounts() if a["role"] not in ("kids", "krediet")]
+    factor = {a["id"]: (a["share"] if a["share"] is not None else 1) for a in accs}
+    current = sum(round((a["balance_cents"] or 0) * factor[a["id"]]) for a in accs)
+    first = db.q1("SELECT MIN(booking_date) AS d FROM transactions")["d"]
+    start = add_months(date(today.year, today.month, 1), -months)
+    if first:
+        start = max(start, date.fromisoformat(first))
+    daily = _balance_series([a["id"] for a in accs], current, start, today, factor)
+    return [pt for pt in daily if pt["date"].endswith("-01")] + ([daily[-1]] if daily else [])

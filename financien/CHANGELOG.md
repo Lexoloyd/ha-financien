@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- Nieuwe interface met kaarten: Vandaag, Transacties, Plan, Partner en Vermogen.
+- Schuifregelaar onder elke uitgave: sleep om meteen te delen met je partner. Wordt direct bewaard, zonder detailpagina.
+- Vandaag: saldoverloop met verwachting tot het einde van de periode, aankomende vaste kosten, check "Past een aankoop?".
+- Plan: loonverdeling, overschrijvingen, cirkeldiagram van je potjes en budget per categorie.
+- Vermogen: verloop van je vermogen, rekeningen, hypotheek en het geld van de kinderen apart.
+- Lettertypes zitten nu in de add-on zelf; er gaan geen verzoeken meer naar Google.
+- Geen emoji meer als icoon; categorieën krijgen een eigen icoon.
+
 ## 0.2.1
 
 - Guilt-free telt niet-ingedeelde betalingen en een nog niet gesplitste kredietkaartafrekening niet meer mee. Ze staan apart als "nog te bekijken".

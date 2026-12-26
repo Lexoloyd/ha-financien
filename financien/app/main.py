@@ -9,11 +9,11 @@ from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import budget, categorize, db, eb, ha, loans, sensors, startconfig, sync
+from . import budget, categorize, charts, db, eb, ha, icons, loans, sensors, startconfig, sync
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("financien")
@@ -42,6 +42,13 @@ templates.env.filters["nicedate"] = budget.nice_date
 templates.env.filters["nicedatey"] = lambda d: budget.nice_date(d, year=True)
 templates.env.filters["plain"] = lambda c: "" if c is None else f"{c / 100:.2f}".replace(".", ",")
 templates.env.globals["ROLE_LABELS"] = budget.ROLE_LABELS
+templates.env.filters["catic"] = lambda name, grp=None: icons.cat_icon(name, grp)
+templates.env.filters["tint"] = icons.tint
+templates.env.filters["mon"] = lambda d: budget.MONTHS[int(str(d)[5:7]) - 1]
+templates.env.filters["pct"] = lambda v: f"{v:.1f}".replace(".", ",").replace(",0", "") + "\u00a0%"
+VERSION = next((ln.split(":", 1)[1].strip().strip('"') for ln in (HERE.parent / "config.yaml").read_text().splitlines()
+                if ln.startswith("version:")), "dev") if (HERE.parent / "config.yaml").exists() else "dev"
+templates.env.globals["VERSION"] = VERSION
 
 def _startup() -> None:
     db.init()
@@ -120,7 +127,65 @@ def overview(request: Request, periode: str | None = None):
         consent=sync.consent_info(), configured=eb.is_configured(),
         has_accounts=bool(budget.accounts()), plan=budget.plan(),
         checklist=budget.payday_checklist(cur) if p.start == cur.start else [],
+        inbox=inbox_items(8), bills=budget.upcoming_bills(cur) if p.start == cur.start else [],
+        balance=budget.balance_history(30) if p.start == cur.start else {"points": [], "has": False},
+        projection=budget.balance_projection(cur) if p.start == cur.start else [],
     )
+
+
+def inbox_items(limit: int) -> list:
+    return db.q(
+        """SELECT t.*, a.display_name AS account_name, a.role, NULL AS cat_name, NULL AS grp, 0 AS n_splits, NULL AS pot_name
+           FROM transactions t JOIN accounts a ON a.id = t.account_id
+           WHERE t.category_id IS NULL AND a.hidden = 0
+             AND NOT EXISTS (SELECT 1 FROM tx_splits s WHERE s.transaction_id = t.id)
+           ORDER BY t.booking_date DESC, t.id DESC LIMIT ?""", (limit,))
+
+
+@app.get("/plan", response_class=HTMLResponse)
+def plan_page(request: Request):
+    p = budget.period_for()
+    pp = budget.pot_plan(p)
+    for i, r in enumerate(pp["rows"]):
+        r.update(charts.pot_color(i))
+    arcs = charts.donut([r["balance"] for r in pp["rows"]])
+    for r, a in zip(pp["rows"], arcs):
+        r["arc"] = a
+    return render(request, "plan.html", p=p, plan=budget.plan(), pp=pp, checklist=budget.payday_checklist(p),
+                  budgets=budget.category_budgets(p), savings=budget.savings_balance(),
+                  pots_total=sum(max(0, r["balance"]) for r in pp["rows"]))
+
+
+@app.get("/vermogen", response_class=HTMLResponse)
+def worth_page(request: Request):
+    return render(request, "worth.html", nw=budget.networth(), loans=budget.loan_status(),
+                  history=budget.networth_history(12), accounts=budget.accounts())
+
+
+@app.post("/api/standaardverdeling")
+def api_default_share(my_share: str = Form("50")):
+    try:
+        v = max(0, min(100, round(float(my_share.replace(",", ".")))))
+    except ValueError:
+        return JSONResponse({"ok": False}, status_code=400)
+    db.set_setting("partner_my_share", v)
+    return {"ok": True, "my_share": v}
+
+
+@app.post("/api/transacties/{tx_id}/deel")
+def api_share(tx_id: int, my_share: str = Form("100")):
+    """Schuifregelaar per betaling: 100 = niet gedeeld, 0 = alles voor de partner."""
+    t = db.q1("SELECT t.id, a.role FROM transactions t JOIN accounts a ON a.id = t.account_id WHERE t.id = ?", (tx_id,))
+    if not t or t["role"] == "gezamenlijk":
+        return JSONResponse({"ok": False}, status_code=404)
+    try:
+        v = max(0, min(100, round(float(my_share.replace(",", ".")))))
+    except ValueError:
+        return JSONResponse({"ok": False}, status_code=400)
+    with db.tx() as c:
+        c.execute("UPDATE transactions SET my_share = ? WHERE id = ?", (None if v >= 100 else v / 100, tx_id))
+    bal = budget.partner_balance()
+    return {"ok": True, "my_share": v, "balance": bal, "balance_text": budget.euro(abs(bal))}
 
 
 # --- Transacties ----------------------------------------------------------------------
@@ -191,15 +256,16 @@ def transaction(request: Request, tx_id: int, terug: str = ""):
 @app.post("/transacties/{tx_id}")
 def transaction_save(request: Request, tx_id: int, category_id: str = Form(""), remember: str = Form(""),
                      rule_pattern: str = Form(""), rule_field: str = Form("tekst"), shared: str = Form(""),
-                     my_share: str = Form("50"), pot_id: str = Form(""), note: str = Form(""), terug: str = Form("")):
+                     my_share: str = Form("100"), pot_id: str = Form(""), note: str = Form(""), terug: str = Form("")):
     t = db.q1("SELECT * FROM transactions WHERE id = ?", (tx_id,))
     cid = int(category_id) if category_id else None
-    share = None
-    if shared:
-        try:
-            share = max(0.0, min(1.0, float(my_share.replace(",", ".")) / 100))
-        except ValueError:
-            share = budget.default_share()
+    # Schuifregelaar: 100 = alleen ik (niet gedeeld). Het oude vinkje 'shared' blijft werken.
+    try:
+        share = max(0.0, min(1.0, float(my_share.replace(",", ".")) / 100))
+    except ValueError:
+        share = budget.default_share() if shared else 1.0
+    if share >= 1.0:
+        share = None
     pid = int(pot_id) if pot_id else None
     msg = "Opgeslagen"
     with db.tx() as c:
@@ -355,9 +421,9 @@ def pot_move_delete(request: Request, move_id: int):
 @app.get("/delen", response_class=HTMLResponse)
 def share_page(request: Request):
     cands = db.q(
-        """SELECT t.*, c.icon FROM transactions t JOIN accounts a ON a.id = t.account_id
+        """SELECT t.*, c.icon, c.name AS cat_name, c.grp, a.role FROM transactions t JOIN accounts a ON a.id = t.account_id
            LEFT JOIN categories c ON c.id = t.category_id
-           WHERE a.role IN ('persoonlijk','krediet') AND t.my_share IS NULL AND t.amount_cents < 0
+           WHERE a.role IN ('persoonlijk','krediet') AND t.amount_cents < 0
              AND (c.grp IS NULL OR c.grp = 'variabel') AND t.booking_date >= date('now', '-45 day')
            ORDER BY t.booking_date DESC LIMIT 60"""
     )

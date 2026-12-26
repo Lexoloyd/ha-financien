@@ -3,27 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#faf7ef">
   <base href="{{ base }}">
-  <title>Financiën</title>
-  <link rel="stylesheet" href="static/style.css?v=1">
+  <title>{% block title %}Financiën{% endblock %} | Financiën</title>
+  <link rel="preload" href="static/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="static/app.css?v={{ VERSION }}">
 </head>
 <body>
-  <header class="top">
-    <h1>{% block title %}Financiën{% endblock %}</h1>
-    <div class="top-actions">{% block actions %}{% endblock %}</div>
+{% include "_icons.html" %}
+{% set path = request.url.path %}
+{% macro tab(href, icon, label, on) -%}
+  <a href="{{ href }}" {% if on %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-{{ icon }}"/></svg><span>{{ label }}</span></a>
+{%- endmacro %}
+<div class="app">
+  <header class="topbar">
+    <a class="mark" href="./">Financiën</a>
+    <nav class="tabs" aria-label="Hoofdmenu">
+      {{ tab('./', 'today', 'Vandaag', path == '/') }}
+      {{ tab('transacties', 'list', 'Transacties', '/transacties' in path) }}
+      {{ tab('plan', 'plan', 'Plan', '/plan' in path or '/potjes' in path or '/loondag' in path) }}
+      {{ tab('delen', 'split', partner, '/delen' in path) }}
+      {{ tab('vermogen', 'bank', 'Vermogen', '/vermogen' in path) }}
+    </nav>
+    <div class="top-actions">
+      <form method="post" action="bank/sync?terug={{ request.url.path.lstrip('/')|urlencode }}">
+        <button type="submit" class="icon-btn" aria-label="Nu synchroniseren met de bank"><svg class="ic" aria-hidden="true"><use href="#i-sync"/></svg></button>
+      </form>
+      <a class="icon-btn" href="instellingen" aria-label="Instellingen" {% if '/instellingen' in path or '/bank' in path %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></a>
+    </div>
   </header>
   {% if msg %}<div class="toast" role="status">{{ msg }}</div>{% endif %}
-  <main>
+  <main id="main" class="{% block width %}is-narrow{% endblock %}">
+    {% block head %}<div class="view-head"><h1>{{ self.title() }}</h1><div class="head-actions">{% block actions %}{% endblock %}</div></div>{% endblock %}
     {% block content %}{% endblock %}
   </main>
-  {% set path = request.url.path %}
-  <nav class="tabs">
-    <a href="./" class="{{ 'on' if path.endswith('/') and not path.endswith('/instellingen/') else '' }}"><b>📊</b>Overzicht</a>
-    <a href="transacties" class="{{ 'on' if '/transacties' in path else '' }}"><b>🧾</b>Transacties</a>
-    <a href="potjes" class="{{ 'on' if '/potjes' in path or '/loondag' in path else '' }}"><b>🐷</b>Potjes</a>
-    <a href="delen" class="{{ 'on' if '/delen' in path else '' }}"><b>🤝</b>{{ partner }}</a>
-    <a href="instellingen" class="{{ 'on' if '/instellingen' in path or '/bank' in path else '' }}"><b>⚙️</b>Meer</a>
-  </nav>
-  <script src="static/app.js?v=1"></script>
+</div>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<script>window.PARTNER = {{ partner|tojson }};</script>
+<script src="static/app.js?v={{ VERSION }}"></script>
 </body>
 </html>

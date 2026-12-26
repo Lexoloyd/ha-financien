@@ -14,7 +14,7 @@
     <h2>{{ label }}</h2>
     {% for c in cats %}
     <div class="row">
-      <span class="grow">{{ c.icon }} {{ c.name }}</span>
+      <span class="grow item"><span class="ico" style="--t: var({{ (c.name|catic(c.grp))|tint }})"><svg class="ic" aria-hidden="true"><use href="#i-{{ c.name|catic(c.grp) }}"/></svg></span>{{ c.name }}</span>
       <input type="text" inputmode="decimal" name="budget_{{ c.id }}" value="{{ c.budget_cents|plain }}" placeholder="—" style="width: 110px">
     </div>
     {% endfor %}
@@ -24,8 +24,7 @@
     <h2>Nieuwe categorie</h2>
     <div class="fields">
       <div><label>Naam</label><input type="text" name="new_name"></div>
-      <div><label>Icoon</label><input type="text" name="new_icon" placeholder="🏷️"></div>
-      <div class="full"><label>Soort</label>
+            <div class="full"><label>Soort</label>
         <select name="new_grp">
           <option value="variabel">Variabel (telt voor guilt-free)</option>
           <option value="vast">Vaste kost</option>

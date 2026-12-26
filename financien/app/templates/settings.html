@@ -11,9 +11,9 @@
 <section class="card">
   <h2>Bank</h2>
   {% if consent %}
-    <div class="row"><span>🏦 {{ consent.bank }}</span>
+    <div class="row"><span><b>{{ consent.bank }}</b></span>
       <span class="pill {{ 'bad' if consent.days_left <= 7 else ('warn' if consent.days_left <= 14 else 'accent') }}">geldig tot {{ consent.valid_until|nicedatey }}</span></div>
-    <p class="small muted">Laatste synchronisatie: {{ s.last_sync|replace('T', ' ') if s.last_sync else 'nog niet' }} · automatisch om {{ s.sync_hours|replace(',', 'u, ') }}u.</p>
+    <p class="small muted">Laatste synchronisatie: {{ s.last_sync|replace('T', ' ') if s.last_sync else 'nog niet' }}. Automatisch om {{ s.sync_hours|replace(',', 'u, ') }}u.</p>
   {% else %}
     <p class="small muted" style="margin-top: 0">Nog niet gekoppeld.</p>
   {% endif %}
@@ -30,7 +30,7 @@
 
   {% if log_rows %}
   <details style="margin-top: 10px"><summary class="small">Logboek</summary>
-    <ul class="list small">{% for l in log_rows %}<li>{{ '✅' if l.ok else '⚠️' }} <span class="muted">{{ l.at }}</span><br>{{ l.message }}</li>{% endfor %}</ul>
+    <ul class="list small">{% for l in log_rows %}<li><span class="pill {{ 'accent' if l.ok else 'warn' }}">{{ 'ok' if l.ok else 'fout' }}</span> <span class="muted">{{ l.at }}</span><br>{{ l.message }}</li>{% endfor %}</ul>
   </details>
   {% endif %}
 
@@ -39,7 +39,7 @@
     <form method="post" action="instellingen/bank" enctype="multipart/form-data">
       <label>Application ID</label>
       <input type="text" name="app_id" value="{{ s.eb_app_id }}" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off">
-      <label>Privésleutel (.pem) {% if key_present %}<span class="good">✓ aanwezig</span>{% endif %}</label>
+      <label>Privésleutel (.pem) {% if key_present %}<span class="good">aanwezig</span>{% endif %}</label>
       <input type="file" name="key" accept=".pem,.key,.txt">
       <label>Terugkeer-URL (moet exact gelijk zijn aan wat je bij Enable Banking registreerde)</label>
       <input type="text" name="redirect_url" value="{{ s.eb_redirect_url }}" placeholder="{{ default_redirect }}">
@@ -89,11 +89,10 @@
     <div class="fields">
       <div><label>Naam partner</label><input type="text" name="partner_name" value="{{ s.partner_name }}"></div>
       <div class="full"><label>Standaardverdeling bij delen</label>
-        <div class="split" data-split>
-      <input type="range" name="partner_my_share" min="0" max="100" step="5" value="{{ default_share }}" aria-label="Mijn deel in procent">
-      <div class="split-labels"><span>Jij <b data-me>{{ default_share }}</b>%</span><span>{{ partner }} <b data-other></b>%</span></div>
-      <div class="split-presets">{% for p in (50, 60, 70) %}<button type="button" class="ghost small" data-preset="{{ p }}">{{ p }}/{{ 100 - p }}</button>{% endfor %}</div>
-    </div>
+        <div class="split">
+          <input class="range" type="range" id="set-split" name="partner_my_share" min="0" max="100" step="5" value="{{ default_share }}" style="--v: {{ default_share }}%" aria-label="Jouw standaarddeel in procent" aria-describedby="set-split-out">
+          <p class="split-out" id="set-split-out"></p>
+        </div>
         <p class="small muted">Geldt voor nieuwe gedeelde betalingen. Per betaling kun je het nog aanpassen.</p></div>
       <div><label>IBAN partner</label><input type="text" name="partner_iban" value="{{ s.partner_iban }}" placeholder="BE.."></div>
       <div><label>Periode start op dag</label><input type="number" name="period_start_day" min="1" max="28" value="{{ s.period_start_day }}"></div>
@@ -107,8 +106,8 @@
 <section class="card">
   <h2>Leningen</h2>
   {% for l in loans %}
-    <div class="row"><span>🏡 <b>{{ l.name }}</b> <span class="small muted">· {{ l.payments_left }} vervaldagen te gaan · {{ (l.share*100)|round|int }}% van jou{% if l.rate %} · ±{{ l.rate }}%{% endif %}</span></span>
-      <form method="post" action="instellingen/lening/{{ l.id }}/verwijder" class="inline" data-confirm="Lening verwijderen?"><button class="danger small">✕</button></form></div>
+    <div class="row"><span><b>{{ l.name }}</b> <span class="small muted">{{ l.payments_left }} vervaldagen te gaan, {{ (l.share*100)|round|int }}&nbsp;% van jou{% if l.rate %}, ongeveer {{ l.rate }}&nbsp;% rente{% endif %}</span></span>
+      <form method="post" action="instellingen/lening/{{ l.id }}/verwijder" class="inline" data-confirm="Lening verwijderen?"><button class="danger small" aria-label="Verwijderen"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></form></div>
   {% endfor %}
   <details style="margin-top: 8px"><summary class="small">Aflossingstabel inlezen</summary>
     <form method="post" action="instellingen/lening" enctype="multipart/form-data">

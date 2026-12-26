@@ -1,56 +1,50 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icon, txrow %}
 {% block title %}Transacties{% endblock %}
-{% block actions %}
-<form method="post" action="bank/sync?terug=transacties" class="inline"><button class="ghost small" title="Nu synchroniseren">↻</button></form>
-{% endblock %}
+{% block width %}is-mid{% endblock %}
+{% block head %}{% endblock %}
 {% block content %}
 {% set qs = request.url.query %}
-<div class="seg">
-  <a href="transacties" class="{{ 'on' if not filter and not account and not cat else '' }}">Alles</a>
-  <a href="transacties?filter=nieuw" class="{{ 'on' if filter == 'nieuw' else '' }}">Te categoriseren{% if uncategorized %} ({{ uncategorized }}){% endif %}</a>
-  <a href="transacties?filter=gedeeld" class="{{ 'on' if filter == 'gedeeld' else '' }}">Gedeeld</a>
-  {% for a in accounts %}
-  <a href="transacties?account={{ a.id }}" class="{{ 'on' if account == a.id else '' }}">{{ a.display_name }}</a>
-  {% endfor %}
-</div>
-<form method="get" action="transacties" style="margin-bottom: 10px">
-  {% if filter %}<input type="hidden" name="filter" value="{{ filter }}">{% endif %}
-  {% if account %}<input type="hidden" name="account" value="{{ account }}">{% endif %}
-  <input type="search" name="zoek" value="{{ zoek }}" placeholder="Zoek op naam of omschrijving…">
-</form>
-{% if cat or p %}
-<p class="small muted">Filter: {% if cat %}<b>{{ cat.icon }} {{ cat.name }}</b>{% endif %}{% if p %} · {{ p.label }}{% endif %} · <a href="transacties">wissen</a></p>
-{% endif %}
+<div class="page">
+  <div class="view-head">
+    <h1>Transacties</h1>
+    <form method="get" action="transacties" class="search" role="search">
+      {{ icon('search') }}
+      {% if filter %}<input type="hidden" name="filter" value="{{ filter }}">{% endif %}
+      {% if account %}<input type="hidden" name="account" value="{{ account }}">{% endif %}
+      <label class="visually-hidden" for="zoek">Zoek in transacties</label>
+      <input id="zoek" type="search" name="zoek" value="{{ zoek }}" placeholder="Winkel of omschrijving" autocomplete="off">
+    </form>
+  </div>
 
-{% if not days %}
-<div class="card empty">
-  {% if filter == 'nieuw' %}Alles is gecategoriseerd 🎉{% else %}Geen transacties gevonden.{% endif %}
-</div>
-{% endif %}
+  <div>
+    <nav class="chips" aria-label="Filter">
+      <a class="chip" href="transacties" {% if not filter and not account and not cat %}aria-current="true"{% endif %}>Alles</a>
+      <a class="chip" href="transacties?filter=nieuw" {% if filter == 'nieuw' %}aria-current="true"{% endif %}>Te bekijken{% if uncategorized %} <span class="count">{{ uncategorized }}</span>{% endif %}</a>
+      <a class="chip" href="transacties?filter=gedeeld" {% if filter == 'gedeeld' %}aria-current="true"{% endif %}>Gedeeld</a>
+      {% for a in accounts %}
+      <a class="chip" href="transacties?account={{ a.id }}" {% if account == a.id %}aria-current="true"{% endif %}>{{ a.display_name }}</a>
+      {% endfor %}
+    </nav>
+    {% if cat or p %}
+    <p class="hint">Filter: {% if cat %}<b>{{ cat.name }}</b>{% endif %}{% if cat and p %}, {% endif %}{% if p %}{{ p.label }}{% endif %}. <a class="link" href="transacties">Wissen</a></p>
+    {% endif %}
+  </div>
 
-{% for d, items in days %}
-<div class="day">{{ d|nicedatey }}</div>
-<div class="card" style="padding: 6px 14px">
-  <ul class="list">
-  {% for t in items %}
-    <li>
-      <a class="item" href="transacties/{{ t.id }}?terug={{ ('transacties?' ~ qs)|urlencode }}">
-        <span class="ico">{{ t.cat_icon or ('✂️' if t.n_splits else '❔') }}</span>
-        <span class="grow">
-          <div class="ellipsis"><b>{{ t.counterparty or t.description or '—' }}</b></div>
-          <div class="small muted ellipsis">
-            {% if t.n_splits %}Gesplitst in {{ t.n_splits }} delen{% else %}{{ t.cat_name or 'Niet gecategoriseerd' }}{% endif %}
-            · {{ t.account_name }}
-            {% if t.my_share is not none %}<span class="pill accent">gedeeld</span>{% endif %}
-            {% if t.pot_name %}<span class="pill">🐷 {{ t.pot_name }}</span>{% endif %}
-          </div>
-        </span>
-        <span class="num {{ 'good' if t.amount_cents > 0 else '' }}">{{ t.amount_cents|euros }}</span>
-      </a>
-    </li>
+  {% if not days %}
+  <p class="card empty">{% if filter == 'nieuw' %}Alles is ingedeeld. Nieuwe betalingen verschijnen hier na de volgende synchronisatie.{% else %}Geen transacties die hierop passen. Kies een ander filter of zoek op iets anders.{% endif %}</p>
+  {% else %}
+  <p class="hint" style="margin: 0">Sleep de regelaar onder een uitgave om ze met {{ partner }} te delen. Helemaal rechts is alleen voor jou, helemaal links alles voor {{ partner }}.</p>
+  {% endif %}
+
+  {% for d, items in days %}
+  <section class="card" aria-labelledby="d-{{ loop.index }}">
+    <h2 class="day-head" id="d-{{ loop.index }}"><span>{{ d|nicedatey }}</span><span class="num">{{ items|sum(attribute='amount_cents')|euros }}</span></h2>
+    <ul class="list">
+      {% for t in items %}{{ txrow(t, partner, 'transacties/' ~ t.id ~ '?terug=' ~ ('transacties?' ~ qs)|urlencode) }}{% endfor %}
+    </ul>
+  </section>
   {% endfor %}
-  </ul>
+  {% if count >= 400 %}<p class="hint">Alleen de 400 recentste getoond. Gebruik de zoekfunctie.</p>{% endif %}
 </div>
-{% endfor %}
-{% if count >= 400 %}<p class="small muted">Alleen de 400 recentste getoond. Gebruik de zoekfunctie.</p>{% endif %}
 {% endblock %}

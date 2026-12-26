@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import bar %}
 {% block title %}Potjes{% endblock %}
-{% block actions %}<a class="btn small" href="loondag">💼 Loondag</a>{% endblock %}
+{% block actions %}<a class="btn ghost small" href="plan">Naar Plan</a><a class="btn small" href="loondag">Loondag</a>{% endblock %}
 {% block content %}
 <section class="card">
   <div class="row">
@@ -12,14 +12,14 @@
 </section>
 
 {% for pt in pp.rows %}
-<section class="card">
+<section class="card" id="pot-{{ pt.id }}">
   <div class="row">
-    <div class="item grow"><span class="ico">{{ pt.icon or '🐷' }}</span>
+    <div class="item grow"><span class="ico" style="--t: var(--p-mon)"><svg class="ic" aria-hidden="true"><use href="#i-pig"/></svg></span>
       <div class="grow"><h3 style="margin: 0">{{ pt.name }}</h3>
         <div class="small muted">
-          {% if pt.bucket == 'vast' %}Vaste reserve · {{ pt.need|euro0 }}/maand
-          {% elif pt.done %}Doel bereikt 🎉
-          {% elif pt.target_date %}Tegen {{ pt.target_date|nicedatey }} · {{ pt.need|euro0 }}/maand
+          {% if pt.bucket == 'vast' %}Vaste reserve, {{ pt.need|euro0 }} per maand
+          {% elif pt.done %}Doel bereikt
+          {% elif pt.target_date %}Tegen {{ pt.target_date|nicedatey }}, {{ pt.need|euro0 }} per maand
           {% else %}Prioriteit {{ pt.priority }}{% endif %}
         </div>
       </div>
@@ -35,7 +35,7 @@
         <div><label>Actie</label>
           <select name="richting"><option value="toewijzen">Toewijzen (bestaand spaargeld)</option><option value="in">Bijzetten (nieuwe storting)</option><option value="uit">Afhalen / uitgegeven</option><option value="naar">Verplaatsen naar…</option></select></div>
         <div><label>Naar potje</label>
-          <select name="naar"><option value="">—</option>{% for o in pp.rows if o.id != pt.id %}<option value="{{ o.id }}">{{ o.icon }} {{ o.name }}</option>{% endfor %}</select></div>
+          <select name="naar"><option value="">—</option>{% for o in pp.rows if o.id != pt.id %}<option value="{{ o.id }}">{{ o.name }}</option>{% endfor %}</select></div>
         <div><label>Notitie</label><input type="text" name="note"></div>
       </div>
       <button class="ghost block">Uitvoeren</button>
@@ -54,7 +54,7 @@
     <input type="hidden" name="pot_id" value="{{ pot.id if pot else '' }}">
     <div class="fields">
       <div class="full"><label>Naam</label><input type="text" name="name" required value="{{ pot.name if pot else '' }}" placeholder="bv. Reis zomer"></div>
-      <div><label>Icoon (emoji)</label><input type="text" name="icon" value="{{ pot.icon if pot else '' }}" placeholder="✈️"></div>
+      <input type="hidden" name="icon" value="{{ pot.icon if pot else '' }}">
       <div><label>Prioriteit (1 = eerst)</label><input type="number" name="priority" min="1" max="99" value="{{ pot.priority if pot else 50 }}"></div>
       <div><label>Doelbedrag</label><input type="text" inputmode="decimal" name="target" value="{{ pot.target_cents|plain if pot else '' }}"></div>
       <div><label>Tegen datum</label><input type="date" name="target_date" value="{{ pot.target_date or '' if pot else '' }}"></div>
@@ -75,10 +75,10 @@
   <ul class="list">
   {% for m in moves %}
     <li class="item">
-      <span class="ico">{{ m.icon or '🐷' }}</span>
-      <span class="grow small"><b>{{ m.name }}</b><br><span class="muted">{{ m.date|nicedatey }}{% if m.note %} · {{ m.note }}{% endif %}</span></span>
+      <span class="ico" style="--t: var(--p-mon)"><svg class="ic" aria-hidden="true"><use href="#i-pig"/></svg></span>
+      <span class="grow small"><b>{{ m.name }}</b><br><span class="muted">{{ m.date|nicedatey }}{% if m.note %}, {{ m.note }}{% endif %}</span></span>
       <span class="num small {{ 'good' if m.amount_cents > 0 else '' }}">{{ m.amount_cents|euros }}</span>
-      {% if not m.transaction_id %}<form method="post" action="potjes/beweging/{{ m.id }}/verwijder" class="inline" data-confirm="Beweging verwijderen?"><button class="danger" title="Verwijderen">✕</button></form>{% endif %}
+      {% if not m.transaction_id %}<form method="post" action="potjes/beweging/{{ m.id }}/verwijder" class="inline" data-confirm="Beweging verwijderen?"><button class="danger" aria-label="Verwijderen"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></form>{% endif %}
     </li>
   {% endfor %}
   </ul>

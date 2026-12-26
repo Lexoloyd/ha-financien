@@ -1,67 +1,86 @@
 {% extends "base.html" %}
-{% block title %}Transactie{% endblock %}
-{% block actions %}<a class="btn ghost small" href="{{ terug or 'transacties' }}">Terug</a>{% endblock %}
-{% macro catselect(name, selected, required=False) -%}
-<select name="{{ name }}" {{ 'required' if required }}>
-  <option value="">— Niet gecategoriseerd —</option>
+{% from "_macros.html" import icon, catico %}
+{% block title %}{{ t.counterparty or 'Transactie' }}{% endblock %}
+{% block head %}<a class="back" href="{{ terug or 'transacties' }}">{{ icon('back') }}Terug</a>{% endblock %}
+{% macro catselect(name, selected, id) -%}
+<select name="{{ name }}" id="{{ id }}">
+  <option value="">Niet ingedeeld</option>
   {% for label, cats in groups %}{% if cats %}
   <optgroup label="{{ label }}">
-    {% for c in cats %}<option value="{{ c.id }}" {{ 'selected' if c.id == selected }}>{{ c.icon }} {{ c.name }}</option>{% endfor %}
+    {% for c in cats %}<option value="{{ c.id }}" {{ 'selected' if c.id == selected }}>{{ c.name }}</option>{% endfor %}
   </optgroup>
   {% endif %}{% endfor %}
 </select>
 {%- endmacro %}
 {% block content %}
-<section class="card">
-  <div class="row">
+{% set main_groups = ('Variabele kosten', 'Vaste kosten', 'Inkomsten') if t.amount_cents > 0 else ('Variabele kosten', 'Vaste kosten') %}
+<section class="card" aria-labelledby="h-tx">
+  <div class="item">
+    {{ catico(t.cat_name, None, open=(t.category_id is none)) }}
     <div class="grow">
-      <h3 class="ellipsis">{{ t.counterparty or 'Onbekend' }}</h3>
-      <div class="small muted">{{ t.booking_date|nicedatey }} · {{ t.account_name }}</div>
+      <h1 id="h-tx" class="ellipsis" style="font-size: var(--text-xl)">{{ t.counterparty or 'Onbekend' }}</h1>
+      <p class="small muted">{{ t.booking_date|nicedatey }}, {{ t.account_name }}</p>
     </div>
-    <div class="mid num {{ 'good' if t.amount_cents > 0 else '' }}">{{ t.amount_cents|euros }}</div>
   </div>
-  {% if t.description %}<p class="small muted" style="margin: 10px 0 0; word-break: break-word">{{ t.description }}</p>{% endif %}
-  {% if t.counterparty_iban %}<p class="small muted" style="margin: 4px 0 0">{{ t.counterparty_iban }}</p>{% endif %}
-  {% if t.acc_share is not none and t.acc_share < 1 %}<p class="small muted" style="margin: 4px 0 0">Telt voor {{ (t.acc_share*100)|round|int }}% mee (gezamenlijke rekening).</p>{% endif %}
+  <p class="tx-amount figure {{ 'is-in' if t.amount_cents > 0 }}" style="margin-top: var(--space-md)">{{ t.amount_cents|euros }}</p>
+  {% if t.description %}<p class="small muted" style="margin-top: var(--space-xs); word-break: break-word">{{ t.description }}</p>{% endif %}
+  {% if t.acc_share is not none and t.acc_share < 1 %}<p class="hint">Telt voor {{ (t.acc_share * 100)|round|int }}&nbsp;% mee, want het is de gezamenlijke rekening.</p>{% endif %}
 </section>
 
 <form method="post" action="transacties/{{ t.id }}" class="card">
   <input type="hidden" name="terug" value="{{ terug }}">
-  <label>Categorie{% if splits %} (voor het niet-gesplitste deel){% endif %}</label>
-  {{ catselect('category_id', t.category_id) }}
+  <fieldset class="catpick">
+    <legend>Categorie{% if splits %}, voor het niet-gesplitste deel{% endif %}</legend>
+    {% for label, cats in groups %}{% if cats and label in main_groups %}
+    <p class="hint" style="margin: var(--space-xs) 0">{{ label }}</p>
+    <div class="catgrid">
+      {% for c in cats %}<label class="catopt"><input type="radio" name="category_id" value="{{ c.id }}" {{ 'checked' if c.id == t.category_id }}>{{ icon(c.name|catic(c.grp)) }}<span>{{ c.name }}</span></label>{% endfor %}
+    </div>
+    {% endif %}{% endfor %}
+    <details style="margin-top: var(--space-sm)"><summary class="small">Andere categorie</summary>
+      <div class="catgrid">
+        {% for label, cats in groups %}{% if cats and label not in main_groups %}
+        {% for c in cats %}<label class="catopt"><input type="radio" name="category_id" value="{{ c.id }}" {{ 'checked' if c.id == t.category_id }}>{{ icon(c.name|catic(c.grp)) }}<span>{{ c.name }}</span></label>{% endfor %}
+        {% endif %}{% endfor %}
+        <label class="catopt"><input type="radio" name="category_id" value="" {{ 'checked' if t.category_id is none }}>{{ icon('tag') }}<span>Niet ingedeeld</span></label>
+      </div>
+    </details>
+  </fieldset>
 
-  <label class="check"><input type="checkbox" name="remember" value="1" data-toggle="rulebox"> Onthoud dit voortaan{% if similar %} <span class="muted">({{ similar }} gelijkaardige)</span>{% endif %}</label>
+  <label class="check"><input type="checkbox" name="remember" value="1" data-toggle="rulebox"> Voortaan altijd zo{% if similar %} <span class="muted">({{ similar }} gelijkaardige)</span>{% endif %}</label>
   <div id="rulebox">
     <div class="fields">
-      <div><label>Als</label>
-        <select name="rule_field"><option value="tekst" {{ 'selected' if rule_field == 'tekst' }}>naam/omschrijving bevat</option><option value="iban" {{ 'selected' if rule_field == 'iban' }}>rekeningnummer is</option></select></div>
-      <div><label>Tekst</label><input type="text" name="rule_pattern" value="{{ rule_pattern }}"></div>
+      <div><label for="r-field">Als</label>
+        <select id="r-field" name="rule_field"><option value="tekst" {{ 'selected' if rule_field == 'tekst' }}>naam of omschrijving bevat</option><option value="iban" {{ 'selected' if rule_field == 'iban' }}>rekeningnummer is</option></select></div>
+      <div><label for="r-pattern">Tekst</label><input id="r-pattern" type="text" name="rule_pattern" value="{{ rule_pattern }}"></div>
     </div>
   </div>
 
-  {% if t.role != 'gezamenlijk' %}
-  <label class="check"><input type="checkbox" name="shared" value="1" data-toggle="sharebox" {{ 'checked' if t.my_share is not none }}> Gedeeld met {{ partner }}</label>
-  <div id="sharebox">
-    <label>Verdeling</label>
-    <div class="split" data-split>
-      <input type="range" name="my_share" min="0" max="100" step="5" value="{{ ((t.my_share * 100) if t.my_share is not none else default_share)|round|int }}" aria-label="Mijn deel in procent">
-      <div class="split-labels"><span>Jij <b data-me>{{ ((t.my_share * 100) if t.my_share is not none else default_share)|round|int }}</b>%</span><span>{{ partner }} <b data-other></b>%</span></div>
-      <div class="split-presets">{% for p in (50, 60, 70) %}<button type="button" class="ghost small" data-preset="{{ p }}">{{ p }}/{{ 100 - p }}</button>{% endfor %}</div>
+  {% if t.role != 'gezamenlijk' and t.amount_cents < 0 %}
+  {% set v = ((t.my_share * 100)|round|int) if t.my_share is not none else 100 %}
+  <div class="split" style="margin-top: var(--space-md)">
+    <label for="t-split" style="margin-top: 0">Delen met {{ partner }}</label>
+    <input class="range" type="range" id="t-split" name="my_share" min="0" max="100" step="5" value="{{ v }}" style="--v: {{ v }}%" data-cents="{{ -t.amount_cents }}" aria-describedby="t-split-out">
+    <p class="split-out" id="t-split-out"></p>
+    <div class="split-presets" role="group" aria-label="Snelle verdeling">
+      <button type="button" class="chip" data-preset="100" data-for="t-split">Niet delen</button>
+      {% for p in (50, 60, 70) %}<button type="button" class="chip" data-preset="{{ p }}" data-for="t-split">{{ p }}/{{ 100 - p }}</button>{% endfor %}
+      <button type="button" class="chip" data-preset="0" data-for="t-split">Alles voor {{ partner }}</button>
     </div>
   </div>
   {% endif %}
 
   {% if pots %}
-  <label>Betaald uit potje <span class="muted">(telt dan niet mee voor guilt-free)</span></label>
-  <select name="pot_id">
-    <option value="">— Geen —</option>
-    {% for pt in pots %}<option value="{{ pt.id }}" {{ 'selected' if pt.id == t.pot_id }}>{{ pt.icon }} {{ pt.name }} ({{ pt.balance|euro0 }})</option>{% endfor %}
+  <label for="t-pot">Betaald uit potje <span class="muted">(telt dan niet mee in je vrij budget)</span></label>
+  <select id="t-pot" name="pot_id">
+    <option value="">Geen</option>
+    {% for pt in pots %}<option value="{{ pt.id }}" {{ 'selected' if pt.id == t.pot_id }}>{{ pt.name }} ({{ pt.balance|euro0 }})</option>{% endfor %}
   </select>
   {% endif %}
 
-  <label>Notitie</label>
-  <input type="text" name="note" value="{{ t.note or '' }}">
-  <button class="block">Opslaan</button>
+  <label for="t-note">Notitie</label>
+  <input id="t-note" type="text" name="note" value="{{ t.note or '' }}">
+  <button class="block">Bewaar</button>
 </form>
 
 {% if t.amount_cents > 0 and t.role != 'gezamenlijk' %}
@@ -70,30 +89,30 @@
 </form>
 {% endif %}
 
-<section class="card" id="splitsen">
-  <h2>Splitsen</h2>
-  <p class="small muted" style="margin-top: 0">Handig voor de afrekening van je kredietkaart: verdeel het bedrag over meerdere categorieën.</p>
+<section class="card" id="splitsen" aria-labelledby="h-split">
+  <div class="card-head"><h2 id="h-split">Splitsen</h2></div>
+  <p class="small muted">Handig voor de afrekening van je kredietkaart: verdeel het bedrag over meerdere categorieën.</p>
   {% if splits %}
-  <ul class="list">
+  <ul class="list" style="margin-top: var(--space-sm)">
     {% for s in splits %}
     <li class="item">
-      <span class="ico">{{ s.icon or '❔' }}</span>
-      <span class="grow small">{{ s.cat_name or 'Niet gecategoriseerd' }}{% if s.note %} · <span class="muted">{{ s.note }}</span>{% endif %}</span>
+      {{ catico(s.cat_name) }}
+      <span class="grow small">{{ s.cat_name or 'Niet ingedeeld' }}{% if s.note %}, <span class="muted">{{ s.note }}</span>{% endif %}</span>
       <span class="num small">{{ s.amount_cents|euro }}</span>
-      <form method="post" action="transacties/{{ t.id }}/splits/{{ s.id }}/verwijder" class="inline"><button class="danger" title="Verwijderen">✕</button></form>
+      <form method="post" action="transacties/{{ t.id }}/splits/{{ s.id }}/verwijder" class="inline"><button class="danger" aria-label="Verwijderen">{{ icon('x') }}</button></form>
     </li>
     {% endfor %}
-    <li class="row small"><span class="muted">Rest (hoofdcategorie)</span><span class="num">{{ split_rest|euro }}</span></li>
+    <li class="row small"><span class="muted">Rest, met de categorie hierboven</span><span class="num">{{ split_rest|euro }}</span></li>
   </ul>
   {% endif %}
   <form method="post" action="transacties/{{ t.id }}/splits">
     <div class="fields">
-      <div><label>Bedrag</label><input type="text" name="amount" inputmode="decimal" placeholder="0,00" required {{ 'autofocus' if request.query_params.get('gesplitst') }}></div>
-      <div><label>Categorie</label>{{ catselect('category_id', None) }}</div>
-      <div class="full"><label>Notitie</label><input type="text" name="note" placeholder="bv. Colruyt 12/12"></div>
+      <div><label for="sp-amount">Bedrag</label><input id="sp-amount" type="text" name="amount" inputmode="decimal" placeholder="0,00" required {{ 'autofocus' if request.query_params.get('gesplitst') }}></div>
+      <div><label for="sp-cat">Categorie</label>{{ catselect('category_id', None, 'sp-cat') }}</div>
+      <div class="full"><label for="sp-note">Notitie</label><input id="sp-note" type="text" name="note" placeholder="bv. Colruyt 12/12"></div>
     </div>
     <button class="ghost block">Deel toevoegen</button>
-    {% if splits %}<p class="small muted" style="margin-bottom: 0">Nog {{ (-split_rest if split_rest < 0 else split_rest)|euro }} te verdelen. Wat overblijft, krijgt de categorie bovenaan.</p>{% endif %}
+    {% if splits %}<p class="hint">Nog {{ (-split_rest if split_rest < 0 else split_rest)|euro }} te verdelen. Wat overblijft, krijgt de categorie bovenaan.</p>{% endif %}
   </form>
 </section>
 {% endblock %}
