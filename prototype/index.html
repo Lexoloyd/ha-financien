@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Financiën prototype</title>
+<meta name="claude:search" content="Klikbaar prototype van een persoonlijke financiën-app voor de telefoon en de laptop. Je ziet hoeveel je nog vrij kunt besteden, checkt of een aankoop past, deelt een betaling met je partner via een schuifregelaar en verdeelt je loon over potjes. Met een cirkeldiagram voor de potjes, een koersgrafiek voor beleggingen en drie ontwerpvarianten om te vergelijken. Lichte, zakelijke stijl met groene accenten en potjes als gekleurde vakjes, zoals een budget-app of spaarplanner.">
+<meta name="description" content="Prototype van de Financiën-app: vrij te besteden, potjes, loondag en vermogen.">
+<meta name="theme-color" content="#f8f5ee">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@700&family=Instrument+Sans:wght@400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/></symbol>
+  <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 21h18M6 17v-6M10 17v-6M14 17v-6M18 17v-6M12 3l8 5H4z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 2h3l2.7 12.4a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.6L22 7H6"/></symbol>
+  <symbol id="i-food" viewBox="0 0 24 24"><path d="M3 2v7a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2V2M6 2v20M19 15V2a5 5 0 0 0-3 5v6a2 2 0 0 0 2 2h1zm0 0v7"/></symbol>
+  <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M20.4 6.6 16 3h-1a3 3 0 0 1-6 0H8L3.6 6.6a1 1 0 0 0 0 1.4L6 10.5V21h12V10.5l2.4-2.5a1 1 0 0 0 0-1.4z"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 17h14v-5l-2-5H7l-2 5zM5 17v2M19 17v2M5 12h14M8 14.5h.01M16 14.5h.01"/></symbol>
+  <symbol id="i-sub" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21H3zM9 21v-6h6v6"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4zM7.5 7.5h.01"/></symbol>
+  <symbol id="i-cash" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.1a4 4 0 0 1 0 7.8M21 21v-2a4 4 0 0 0-3-3.9"/></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2a1 1 0 0 0-1.1.5l-.3.5a1 1 0 0 0 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3a1 1 0 0 0 1.3.3l.5-.2a1 1 0 0 0 .5-1.2z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 3v2M5.6 5.6 7 7M3 12h2M17 7l1.4-1.4M19 12h2M4 17h16M7 21h10M8 17a4 4 0 1 1 8 0"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+  <symbol id="i-bath" viewBox="0 0 24 24"><path d="M9 6 6.5 3.5A1.5 1.5 0 0 0 4 4.5V17a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M2 12h20M7 19v2M17 19v2"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="i-kid" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></symbol>
+  <symbol id="i-split" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></symbol>
+</svg>
+
+<div class="app">
+  <div class="lookbar">
+    <fieldset class="seg" id="look-switch">
+      <legend>Kies een ontwerp</legend>
+      <label><input type="radio" name="look" value="a" checked> A Rustig</label>
+      <label><input type="radio" name="look" value="b"> B Kaarten</label>
+      <label><input type="radio" name="look" value="c"> C Overzicht</label>
+    </fieldset>
+    <p class="look-note" id="look-note" aria-live="polite"></p>
+  </div>
+  <header class="topbar">
+    <a class="mark" href="#vandaag" aria-label="Financiën, naar vandaag">Financiën</a>
+    <nav class="tabs" aria-label="Hoofdmenu">
+      <a href="#vandaag" data-tab="vandaag"><svg class="ic" aria-hidden="true"><use href="#i-today"/></svg><span>Vandaag</span></a>
+      <a href="#transacties" data-tab="transacties"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Transacties</span></a>
+      <a href="#plan" data-tab="plan"><svg class="ic" aria-hidden="true"><use href="#i-plan"/></svg><span>Plan</span></a>
+      <a href="#vermogen" data-tab="vermogen"><svg class="ic" aria-hidden="true"><use href="#i-bank"/></svg><span>Vermogen</span></a>
+    </nav>
+    <p class="today-date">Vrijdag 3 januari</p>
+  </header>
+
+  <main id="main">
+    <!-- Vandaag -->
+    <section class="view" id="v-vandaag" data-view="vandaag" aria-labelledby="h-vandaag">
+      <h1 id="h-vandaag" class="visually-hidden">Vandaag</h1>
+      <div class="cols">
+        <div class="col">
+          <div class="region free" data-region="free" aria-live="polite"></div>
+          <form class="check" id="check" autocomplete="off">
+            <label for="check-amount">Past een aankoop?</label>
+            <div class="field-money">
+              <span aria-hidden="true">€</span>
+              <input id="check-amount" name="amount" type="text" inputmode="decimal" placeholder="0,00" aria-describedby="check-out">
+            </div>
+            <p id="check-out" class="check-out" role="status"></p>
+          </form>
+          <section class="region" data-region="balance" aria-labelledby="h-balance"></section>
+          <div class="region" data-region="payday"></div>
+          <section class="region" data-region="inbox" aria-labelledby="h-inbox"></section>
+        </div>
+        <div class="col">
+          <section class="region" data-region="bills" aria-labelledby="h-bills"></section>
+          <section class="region" data-region="budgets" aria-labelledby="h-budgets"></section>
+          <section class="region" data-region="partner" aria-labelledby="h-partner"></section>
+          <section class="region" data-region="signals" aria-labelledby="h-signals"></section>
+        </div>
+      </div>
+    </section>
+
+    <!-- Transacties -->
+    <section class="view" id="v-transacties" data-view="transacties" aria-labelledby="h-tx" hidden>
+      <div class="view-head">
+        <h1 id="h-tx">Transacties</h1>
+        <label class="search">
+          <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+          <span class="visually-hidden">Zoek in transacties</span>
+          <input id="tx-search" name="search" type="search" placeholder="Winkel of omschrijving" autocomplete="off">
+        </label>
+      </div>
+      <div class="chips" role="group" aria-label="Filter">
+        <button type="button" class="chip" data-filter="alles" aria-pressed="true">Alles</button>
+        <button type="button" class="chip" data-filter="nieuw" aria-pressed="false">Te bekijken <span class="count" data-count="nieuw"></span></button>
+        <button type="button" class="chip" data-filter="gedeeld" aria-pressed="false">Gedeeld</button>
+        <button type="button" class="chip" data-filter="in" aria-pressed="false">Inkomsten</button>
+      </div>
+      <div class="region" data-region="txlist"></div>
+    </section>
+
+    <!-- Plan -->
+    <section class="view" id="v-plan" data-view="plan" aria-labelledby="h-plan" hidden>
+      <div class="view-head"><h1 id="h-plan">Plan voor januari</h1></div>
+      <div class="cols">
+        <div class="col">
+          <section class="region" data-region="slip" aria-labelledby="h-slip"></section>
+        </div>
+        <div class="col">
+          <section class="region" data-region="pots" aria-labelledby="h-pots"></section>
+          <section class="region" data-region="catbudgets" aria-labelledby="h-catb"></section>
+        </div>
+      </div>
+    </section>
+
+    <!-- Vermogen -->
+    <section class="view" id="v-vermogen" data-view="vermogen" aria-labelledby="h-worth" hidden>
+      <div class="view-head"><h1 id="h-worth">Vermogen</h1></div>
+      <div class="cols">
+        <div class="col">
+          <div class="region" data-region="worth"></div>
+          <section class="region" data-region="accounts" aria-labelledby="h-acc"></section>
+          <section class="region" data-region="invest" aria-labelledby="h-inv"></section>
+        </div>
+        <div class="col">
+          <section class="region" data-region="loan" aria-labelledby="h-loan"></section>
+          <section class="region kids" data-region="kids" aria-labelledby="h-kids"></section>
+        </div>
+      </div>
+    </section>
+
+    <footer class="proto">
+      <p>Prototype met voorbeeldcijfers, niet je echte gegevens. Er wordt niets opgeslagen.</p>
+      <fieldset class="seg" id="state-switch">
+        <legend>Toon elk blok als</legend>
+        <label><input type="radio" name="state" value="vol" checked> Gevuld</label>
+        <label><input type="radio" name="state" value="leeg"> Leeg</label>
+        <label><input type="radio" name="state" value="laden"> Laden</label>
+        <label><input type="radio" name="state" value="fout"> Fout</label>
+      </fieldset>
+    </footer>
+  </main>
+</div>
+
+<!-- Transactie -->
+<dialog class="sheet" id="d-tx" aria-labelledby="d-tx-title">
+  <form method="dialog" class="sheet-body" id="f-tx">
+    <div class="sheet-head">
+      <h2 id="d-tx-title">Transactie</h2>
+      <button type="submit" value="cancel" class="icon-btn" aria-label="Sluiten"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <p class="tx-amount figure" id="d-tx-amount"></p>
+    <dl class="meta" id="d-tx-meta"></dl>
+    <fieldset class="catpick">
+      <legend>Categorie</legend>
+      <div class="catgrid" id="d-tx-cats"></div>
+    </fieldset>
+    <fieldset class="split">
+      <legend>Delen met je partner</legend>
+      <label class="check-line"><input type="checkbox" id="d-tx-shared"> Deze betaling is gedeeld</label>
+      <div class="split-box" id="d-tx-splitbox">
+        <input class="range" type="range" id="d-tx-range" min="0" max="100" step="5" aria-label="Jouw deel in procent" aria-describedby="d-tx-splitout">
+        <p class="split-out" id="d-tx-splitout"></p>
+        <div class="split-presets" role="group" aria-label="Snelle verdeling">
+          <button type="button" class="chip" data-preset="50">50/50</button>
+          <button type="button" class="chip" data-preset="60">60/40</button>
+          <button type="button" class="chip" data-preset="70">70/30</button>
+          <button type="button" class="chip" data-preset="0">Alles voor partner</button>
+        </div>
+      </div>
+    </fieldset>
+    <label class="field">
+      <span>Betaald uit potje</span>
+      <select id="d-tx-pot" name="pot"></select>
+    </label>
+    <label class="check-line"><input type="checkbox" id="d-tx-rule" name="rule"> <span id="d-tx-rule-text">Voortaan altijd zo</span></label>
+    <div class="sheet-actions">
+      <button type="submit" value="cancel" class="btn">Annuleer</button>
+      <button type="submit" value="save" class="btn btn-primary">Bewaar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Loondag -->
+<dialog class="sheet" id="d-pay" aria-labelledby="d-pay-title">
+  <form method="dialog" class="sheet-body">
+    <div class="sheet-head">
+      <h2 id="d-pay-title">Loon verdelen</h2>
+      <button type="submit" value="cancel" class="icon-btn" aria-label="Sluiten"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="d-pay-slip"></div>
+    <div class="sheet-actions" id="d-pay-actions">
+      <button type="submit" value="cancel" class="btn">Later</button>
+      <button type="button" class="btn btn-primary" id="d-pay-go">Bevestig verdeling</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Potje -->
+<dialog class="sheet" id="d-pot" aria-labelledby="d-pot-title">
+  <form method="dialog" class="sheet-body" id="f-pot">
+    <div class="sheet-head">
+      <h2 id="d-pot-title">Potje</h2>
+      <button type="submit" value="cancel" class="icon-btn" aria-label="Sluiten"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <dl class="meta" id="d-pot-meta"></dl>
+    <fieldset class="seg seg-wide">
+      <legend>Wat wil je doen?</legend>
+      <label><input type="radio" name="dir" value="in" checked> Geld erbij</label>
+      <label><input type="radio" name="dir" value="out"> Geld eruit</label>
+    </fieldset>
+    <label class="field">
+      <span>Bedrag</span>
+      <input id="d-pot-amount" name="potamount" type="text" inputmode="decimal" placeholder="0,00">
+    </label>
+    <div class="sheet-actions">
+      <button type="submit" value="cancel" class="btn">Annuleer</button>
+      <button type="submit" value="save" class="btn btn-primary">Bewaar</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#check-amount,#tx-search').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

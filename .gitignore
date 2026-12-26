@@ -13,3 +13,4 @@ venv/
 *.xlsx
 data/
 dev-data/
+prototype/.hallmark/
