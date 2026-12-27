@@ -231,6 +231,9 @@ DEFAULT_RULES = [
         "P&V", "ALLIANZ", "VIVIUM", "FEDERALE VERZEKERING")],
     *[(p, "Ziekenfonds", "uit") for p in MUTUALITEITEN],
     *[(p, "Terugbetalingen", "in") for p in MUTUALITEITEN],
+    *[(p, "Terugbetalingen", "in") for p in ("REFUND", "TERUGBETALING", "REMBOURSEMENT", "MOLLIE",
+                                              "ONLINE PAYMENTS STICHTING", "STICHTING ONLINE PAYMENTS", "PPRO PAYMENT")],
+    *[(p, "Loon", "in") for p in ("VACANCES ANNUELLES", "JAARLIJKSE VAKANTIE", "VAKANTIEGELD")],
     *[(p, "Belastingen", "uit") for p in ("FOD FINANCIEN", "SPF FINANCES", "VLABEL", "VERKEERSBELASTING")],
     *[(p, "Belastingteruggave", "in") for p in ("FOD FINANCIEN", "SPF FINANCES")],
     *[(p, "Brandstof & vervoer", "uit") for p in (

@@ -22,6 +22,7 @@ def _own_accounts() -> dict[str, dict]:
 
 
 COST_GROUPS = ("vast", "variabel")
+REFUND_CATEGORY = "Terugbetalingen"
 INCOME_GROUPS = ("inkomen",)
 
 
@@ -77,21 +78,27 @@ def match_rule(tx, rules=None) -> int | None:
     hay = _haystack(tx)
     cp_iban = norm_iban(tx["counterparty_iban"])
     amount = tx["amount_cents"]
+    refund = False
     for r in rules:
+        if r["field"] == "iban":
+            hit = bool(cp_iban) and cp_iban == norm_iban(r["pattern"])
+        else:
+            pat = r["pattern"].upper()
+            hit = bool(pat) and pat in hay
+        if not hit:
+            continue
+        # Geld terug van een winkel waar je normaal betaalt: een terugbetaling
+        if amount > 0 and r["grp"] in COST_GROUPS:
+            refund = True
+            continue
         if r["sign"] == "in" and amount < 0:
             continue
         if r["sign"] == "uit" and amount > 0:
             continue
         if not fits(r["grp"], amount):
             continue
-        if r["field"] == "iban":
-            if cp_iban and cp_iban == norm_iban(r["pattern"]):
-                return r["category_id"]
-        else:
-            pat = r["pattern"].upper()
-            if pat and pat in hay:
-                return r["category_id"]
-    return None
+        return r["category_id"]
+    return _cat_id(REFUND_CATEGORY) if refund else None
 
 
 def load_rules():

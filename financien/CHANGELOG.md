@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3
+
+- Geld dat terugkomt van een winkel waar je normaal betaalt (bv. een retour bij Action of JBC), wordt automatisch een Terugbetaling.
+- Ingebouwde regels voor terugbetalingen via betaaldiensten (Mollie, refunds) en voor vakantiegeld.
+
 ## 0.3.2
 
 - Inkomsten en kosten blijven gescheiden: een ontvangst kan geen kostcategorie krijgen en een uitgave geen inkomstencategorie. Sparen, beleggen en overschrijvingen kunnen beide.

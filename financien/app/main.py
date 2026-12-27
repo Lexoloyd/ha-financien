@@ -61,8 +61,8 @@ def _startup() -> None:
         if url:
             db.set_setting("eb_redirect_url", url)
     try:
-        if categorize.clear_mismatches():
-            categorize.apply_all()
+        categorize.clear_mismatches()
+        categorize.apply_all()
         manual.refresh()
     except Exception:  # noqa: BLE001
         log.exception("Categorieën of handmatige rekeningen bijwerken mislukt")

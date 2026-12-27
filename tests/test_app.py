@@ -473,7 +473,7 @@ def test_income_and_costs_stay_apart():
     categorize.apply_all()
     name = lambda i: (db.q1("SELECT c.name FROM transactions t LEFT JOIN categories c ON c.id = t.category_id WHERE t.id = ?", (i,)) or {})["name"]
     assert name(refund) == "Terugbetalingen" and name(fee) == "Ziekenfonds"
-    assert name(shop_refund) is None              # Shopping is een kost, dus niet voor een ontvangst
+    assert name(shop_refund) == "Terugbetalingen"  # geld terug van een winkel, geen Shopping
     # Een oude, verkeerde indeling wordt weggehaald
     with db.tx() as c:
         c.execute("UPDATE transactions SET category_id = ?, category_manual = 1 WHERE id = ?", (cat("Shopping"), shop_refund))
@@ -497,3 +497,13 @@ def test_detail_page_rejects_wrong_category(eb_key):
         r = client.post(f"/transacties/{tid}", data={"category_id": str(cat("Boodschappen"))}, follow_redirects=False)
         assert "past%20niet" in r.headers["location"]
         assert db.q1("SELECT category_id FROM transactions WHERE id = ?", (tid,))["category_id"] is None
+
+
+def test_money_back_from_a_shop_is_a_refund():
+    me = add_account("persoonlijk", iban="BE01")
+    back = add_tx(me, 3790, "ACTION 2023", "terugbetaling")
+    paid = add_tx(me, -3790, "ACTION 2023", "aankoop")
+    other = add_tx(me, 500, "STICHTING MOLLIE PAYMENTS", "")
+    categorize.apply_all()
+    name = lambda i: db.q1("SELECT c.name FROM transactions t JOIN categories c ON c.id = t.category_id WHERE t.id = ?", (i,))["name"]
+    assert name(back) == "Terugbetalingen" and name(paid) == "Huis & tuin" and name(other) == "Terugbetalingen"
