@@ -245,11 +245,29 @@ def category_budgets(p: Period) -> list[dict]:
     return res
 
 
+def review_from() -> str:
+    """Datum (jjjj-mm-dd) vanaf wanneer je betalingen zonder categorie nog wilt nakijken, of ''."""
+    v = db.get_setting("review_from", "")
+    try:
+        return date.fromisoformat(v).isoformat() if v else ""
+    except ValueError:
+        return ""
+
+
+def to_review_sql(alias: str = "t") -> str:
+    """SQL-voorwaarde voor betalingen die nog nagekeken moeten worden."""
+    sql = (f"{alias}.category_id IS NULL AND NOT EXISTS "
+           f"(SELECT 1 FROM tx_splits s WHERE s.transaction_id = {alias}.id)")
+    rf = review_from()
+    if rf:
+        sql += f" AND {alias}.booking_date >= '{rf}'"
+    return sql
+
+
 def uncategorized_count() -> int:
     return db.q1(
-        """SELECT COUNT(*) AS n FROM transactions t JOIN accounts a ON a.id = t.account_id
-           WHERE t.category_id IS NULL AND a.hidden = 0
-             AND NOT EXISTS (SELECT 1 FROM tx_splits s WHERE s.transaction_id = t.id)"""
+        f"""SELECT COUNT(*) AS n FROM transactions t JOIN accounts a ON a.id = t.account_id
+            WHERE a.hidden = 0 AND {to_review_sql()}"""
     )["n"]
 
 
@@ -283,7 +301,10 @@ def networth() -> dict:
         part = round(bal * (a["share"] if a["share"] is not None else 1))
         mine += part
         rows.append({**a, "my_part": part})
-    return {"mine": mine, "kids": kids, "rows": rows}
+    from . import degiro
+
+    invest = degiro.total_cents()
+    return {"mine": mine + invest, "banks": mine, "invest": invest, "kids": kids, "rows": rows}
 
 
 def savings_balance() -> int:

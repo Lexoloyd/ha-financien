@@ -9,16 +9,23 @@
   <div class="cols">
     <div class="col">
       <section class="region" data-region="worth" aria-labelledby="h-worth">
-        <p class="free-label" id="h-worth">Jouw deel van je rekeningen, zonder huis en zonder de kinderen</p>
+        <p class="free-label" id="h-worth">Jouw vermogen, zonder huis en zonder de kinderen</p>
         <p class="free-figure figure">{{ nw.mine|euro0 }}</p>
+        {% if nw.invest %}
+        <dl class="stats">
+          <div><dt>Rekeningen</dt><dd class="num">{{ nw.banks|euro0 }}</dd></div>
+          <div><dt>Beleggingen</dt><dd class="num">{{ nw.invest|euro0 }}</dd></div>
+        </dl>
+        {% endif %}
         {% if history|length > 1 %}
         {% set delta = history[-1].cents - history[0].cents %}
+        <h3 class="chart-title">Verloop van je rekeningen</h3>
         <dl class="stats">
           <div><dt>Sinds {{ history[0].date|nicedatey }}</dt><dd class="num {{ 'is-in' if delta > 0 }}">{{ delta|euros }}</dd></div>
           {% if history|length > 2 %}{% set mdelta = history[-1].cents - history[-2].cents %}
           <div><dt>Deze maand</dt><dd class="num {{ 'is-in' if mdelta > 0 }}">{{ mdelta|euros }}</dd></div>{% endif %}
         </dl>
-        <div class="chart" data-chart="worth" role="img" aria-label="Verloop van je vermogen: {{ history[0].cents|euro0 }} op {{ history[0].date|nicedatey }}, nu {{ history[-1].cents|euro0 }}.">
+        <div class="chart" data-chart="worth" data-name="Rekeningen" role="img" aria-label="Verloop van je vermogen: {{ history[0].cents|euro0 }} op {{ history[0].date|nicedatey }}, nu {{ history[-1].cents|euro0 }}.">
           <script type="application/json">{{ {"act": history}|tojson }}</script>
         </div>
         <details class="tbl-toggle"><summary>Toon als tabel</summary>
@@ -43,13 +50,49 @@
         {% endif %}
       </section>
 
-      <section class="region" aria-labelledby="h-inv">
-        <div class="region-head"><h2 id="h-inv">Beleggingen</h2></div>
-        <p class="state-msg">Je DEGIRO-portefeuille volgt nog. Zodra je overzicht kan worden ingeladen, komt hier de koersgrafiek van je ETF's.</p>
-      </section>
     </div>
 
     <div class="col">
+      <section class="region" data-region="invest" aria-labelledby="h-inv">
+        <div class="region-head"><h2 id="h-inv">Beleggingen</h2>{% if invest %}<span class="region-note">stand van {{ invest.date|nicedatey }}</span>{% endif %}</div>
+        {% if invest %}
+        <p class="loan-line"><span class="owe-figure num">{{ invest.total|euro0 }}</span><span>bij DEGIRO</span></p>
+        <dl class="stats">
+          {% if invest.deposits > 0 %}
+          <div><dt>Ingelegd</dt><dd class="num">{{ invest.deposits|euro0 }}</dd></div>
+          <div><dt>Winst</dt><dd class="num {{ 'is-in' if invest.gain > 0 }}">{{ invest.gain|euros }}{% if invest.deposits %} <span class="small">({{ (100 * invest.gain / invest.deposits)|round(1)|string|replace('.', ',') }}&nbsp;%)</span>{% endif %}</dd></div>
+          {% endif %}
+          {% if invest.prev %}<div><dt>Sinds {{ invest.prev.date|nicedatey }}</dt><dd class="num">{{ (invest.total - invest.prev.total_cents)|euros }}</dd></div>{% endif %}
+        </dl>
+        {% if invest_history|length > 1 %}
+        <div class="chart" data-chart="invest" data-name="Beleggingen" role="img" aria-label="Verloop van je beleggingen: {{ invest_history[0].cents|euro0 }} op {{ invest_history[0].date|nicedatey }}, nu {{ invest_history[-1].cents|euro0 }}.">
+          <script type="application/json">{{ {"act": invest_history}|tojson }}</script>
+        </div>
+        {% endif %}
+        <ul class="rows">
+          {% for pos in invest.positions %}
+          <li><span><span class="row-name">{{ pos.product }}</span>
+            <span class="row-sub">{% if pos.quantity %}{{ pos.quantity|round(4)|string|replace('.0', '')|replace('.', ',') }} stuks{% endif %}{% if pos.price %} aan {{ '%.2f'|format(pos.price)|replace('.', ',') }} {{ pos.currency }}{% endif %}, {{ pos.pct|round|int }}&nbsp;%</span>
+            <span class="bar" aria-hidden="true"><span style="width: {{ pos.pct }}%"></span></span></span>
+            <span class="num">{{ pos.value_cents|euro0 }}</span></li>
+          {% endfor %}
+          {% if invest.cash %}<li><span><span class="row-name">Cash bij DEGIRO</span></span><span class="num">{{ invest.cash|euro0 }}</span></li>{% endif %}
+        </ul>
+        {% if invest.deposits <= 0 %}<p class="hint">De winst verschijnt zodra je overschrijvingen naar DEGIRO als Beleggen ingedeeld zijn.</p>
+        {% else %}<p class="hint">Ingelegd telt je overschrijvingen naar DEGIRO sinds {{ invest.since|nicedatey }}. Belegde je al eerder, dan is je echte winst kleiner.</p>{% endif %}
+        {% else %}
+        <p class="state-msg">Nog geen portefeuille ingeladen.</p>
+        {% endif %}
+        <details class="tbl-toggle" {{ 'open' if not invest }}>
+          <summary>{{ 'Nieuwe stand inladen' if invest else 'Portefeuille inladen' }}</summary>
+          <form method="post" action="vermogen/degiro" enctype="multipart/form-data">
+            <label for="degiro-file">Exportbestand van DEGIRO (CSV)</label>
+            <input id="degiro-file" type="file" name="file" accept=".csv,text/csv" required>
+            <p class="small muted">In DEGIRO: Portefeuille, Exporteren, kies CSV. Laad af en toe een nieuwe stand in, dan zie je het verloop.</p>
+            <button>Inladen</button>
+          </form>
+        </details>
+      </section>
       {% for l in loans %}
       <section class="region" data-region="loan" aria-labelledby="h-loan-{{ l.id }}">
         <div class="region-head"><h2 id="h-loan-{{ l.id }}">{{ l.name }}</h2></div>

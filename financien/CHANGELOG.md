@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- DEGIRO: laad je portefeuille in op Vermogen (export Portefeuille, CSV). Elke upload is een momentopname: waarde, posities, inleg en winst, en na een paar uploads een verloop.
+- Je vermogen telt je beleggingen mee, met de verdeling rekeningen en beleggingen.
+- Instelling "Nakijken vanaf": betalingen zonder categorie van vóór die datum tellen niet meer mee bij "Nog te bekijken".
+- Kleine statistieken op gsm breken niet meer midden in een bedrag af.
+
 ## 0.3.3
 
 - Geld dat terugkomt van een winkel waar je normaal betaalt (bv. een retour bij Action of JBC), wordt automatisch een Terugbetaling.

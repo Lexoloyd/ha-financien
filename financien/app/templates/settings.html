@@ -128,6 +128,8 @@
         </div>
         <p class="small muted">Geldt voor nieuwe gedeelde betalingen. Per betaling kun je het nog aanpassen.</p></div>
       <div><label>IBAN partner</label><input type="text" name="partner_iban" value="{{ s.partner_iban }}" placeholder="BE.."></div>
+      <div><label for="s-review">Nakijken vanaf</label><input id="s-review" type="date" name="review_from" value="{{ s.review_from or '' }}">
+        <p class="small muted">Betalingen zonder categorie van vóór deze datum tellen niet meer mee bij "Nog te bekijken". Leeg is alles.</p></div>
       <div><label>Periode start op dag</label><input type="number" name="period_start_day" min="1" max="28" value="{{ s.period_start_day }}"></div>
       <div><label>Synchroniseer om (uren)</label><input type="text" name="sync_hours" value="{{ s.sync_hours }}"></div>
     </div>

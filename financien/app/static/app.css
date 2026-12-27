@@ -566,3 +566,9 @@ main > * { min-width: 0; }
 .save-bar { position: sticky; bottom: var(--space-sm); z-index: 2; margin: var(--space-md) calc(-1 * var(--space-sm)) 0; padding: var(--space-sm); border-radius: var(--radius-input); background: var(--light); box-shadow: 0 -8px 16px -12px color-mix(in oklab, var(--color-ink) 30%, transparent); }
 @media (max-width: 60rem) { .save-bar { bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + var(--space-xs)); } }
 .catopt span { overflow-wrap: break-word; hyphens: auto; }
+.chart-title { margin: var(--space-md) 0 var(--space-2xs); font-size: var(--text-md); }
+.rows .bar { display: block; width: 100%; max-width: 14rem; height: 4px; margin-top: var(--space-3xs); }
+.stats { display: flex; flex-wrap: wrap; row-gap: var(--space-sm); }
+.stats > div { flex: 1 1 0; }
+.stats dd { white-space: nowrap; }
+.stats dd .small { display: block; }

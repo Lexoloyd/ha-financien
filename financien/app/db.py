@@ -258,6 +258,7 @@ DEFAULT_SETTINGS = {
     "partner_name": "Partner",
     "partner_iban": "",
     "partner_my_share": "50",
+    "review_from": "",
     "period_start_day": "1",
     "plan_salary_cents": "0",
     "plan_bijdrage_cents": "0",
@@ -354,6 +355,9 @@ def init() -> None:
                     (pattern.strip() if not pattern.endswith(" ") else pattern, "tekst", sign, cat_ids[cat], 1),
                 )
         _upgrade_defaults(c)
+    from . import degiro
+
+    degiro.init()
 
 
 def _upgrade_defaults(c) -> None:

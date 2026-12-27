@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import budget, categorize, charts, db, eb, ha, icons, loans, manual, sensors, startconfig, sync
+from . import budget, categorize, charts, db, degiro, eb, ha, icons, loans, manual, sensors, startconfig, sync
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("financien")
@@ -146,8 +146,7 @@ def inbox_items(limit: int) -> list:
     return db.q(
         """SELECT t.*, a.display_name AS account_name, a.role, NULL AS cat_name, NULL AS grp, 0 AS n_splits, NULL AS pot_name
            FROM transactions t JOIN accounts a ON a.id = t.account_id
-           WHERE t.category_id IS NULL AND a.hidden = 0
-             AND NOT EXISTS (SELECT 1 FROM tx_splits s WHERE s.transaction_id = t.id)
+           WHERE a.hidden = 0 AND """ + budget.to_review_sql() + """
            ORDER BY t.booking_date DESC, t.id DESC LIMIT ?""", (limit,))
 
 
@@ -168,7 +167,23 @@ def plan_page(request: Request):
 @app.get("/vermogen", response_class=HTMLResponse)
 def worth_page(request: Request):
     return render(request, "worth.html", nw=budget.networth(), loans=budget.loan_status(),
-                  history=budget.networth_history(12), accounts=budget.accounts())
+                  history=budget.networth_history(12), accounts=budget.accounts(),
+                  invest=degiro.latest(), invest_history=degiro.history())
+
+
+@app.post("/vermogen/degiro")
+async def worth_degiro(request: Request, file: UploadFile = File(...)):
+    try:
+        parsed = degiro.parse_portfolio(await file.read())
+    except Exception as e:  # noqa: BLE001
+        return go(request, "vermogen", f"Portefeuille inlezen mislukt: {e}")
+    degiro.save_snapshot(parsed)
+    try:
+        sensors.publish()
+    except Exception:  # noqa: BLE001
+        log.exception("Sensoren publiceren mislukt")
+    n = len(parsed["positions"])
+    return go(request, "vermogen", f"Portefeuille ingeladen: {n} positie(s), samen " + budget.euro(parsed["total_cents"], decimals=False))
 
 
 @app.post("/api/standaardverdeling")
@@ -208,7 +223,7 @@ def transactions(request: Request, filter: str = "", account: int | None = None,
         where.append("t.booking_date >= ? AND t.booking_date < ?")
         params += [p.start.isoformat(), p.end.isoformat()]
     if filter == "nieuw":
-        where.append("t.category_id IS NULL AND NOT EXISTS (SELECT 1 FROM tx_splits s WHERE s.transaction_id = t.id)")
+        where.append(budget.to_review_sql())
     elif filter == "gedeeld":
         where.append("t.my_share IS NOT NULL")
     if account:
@@ -646,8 +661,12 @@ def settings_manual_balance(request: Request, acc_id: int, saldo: str = Form("")
 @app.post("/instellingen/algemeen")
 def settings_general(request: Request, partner_name: str = Form(""), partner_iban: str = Form(""),
                      period_start_day: str = Form("1"), sync_hours: str = Form("7,19"),
-                     partner_my_share: str = Form("")):
+                     partner_my_share: str = Form(""), review_from: str = Form("")):
     db.set_setting("partner_name", partner_name.strip() or "Partner")
+    try:
+        db.set_setting("review_from", date.fromisoformat(review_from).isoformat() if review_from.strip() else "")
+    except ValueError:
+        pass
     if partner_my_share.strip().isdigit():
         db.set_setting("partner_my_share", max(0, min(100, int(partner_my_share))))
     db.set_setting("partner_iban", categorize.norm_iban(partner_iban))

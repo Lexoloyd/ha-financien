@@ -507,3 +507,42 @@ def test_money_back_from_a_shop_is_a_refund():
     categorize.apply_all()
     name = lambda i: db.q1("SELECT c.name FROM transactions t JOIN categories c ON c.id = t.category_id WHERE t.id = ?", (i,))["name"]
     assert name(back) == "Terugbetalingen" and name(paid) == "Huis & tuin" and name(other) == "Terugbetalingen"
+
+
+DEGIRO_NL = '''Product,Symbool/ISIN,Aantal,Slotkoers,Lokale waarde,,Waarde in EUR
+CASH & CASH FUND & FTX CASH (EUR),,,,EUR,"12,34","12,34"
+VANGUARD FTSE ALL-WORLD UCITS ETF USD DIS,IE00B3RBWM25,10,"112,50",EUR,"1125,00","1125,00"
+ISHARES CORE MSCI EM IMI UCITS ETF USD ACC,IE00BKM4GZ66,"4","32,10",EUR,"128,40","128,40"
+'''
+
+
+def test_degiro_portfolio_import_and_networth():
+    from app import degiro
+
+    parsed = degiro.parse_portfolio(DEGIRO_NL.encode())
+    assert parsed["cash_cents"] == 1234 and len(parsed["positions"]) == 2
+    assert parsed["total_cents"] == 1234 + 112500 + 12840
+    assert parsed["positions"][0]["quantity"] == 10 and parsed["positions"][0]["price"] == 112.5
+    me = add_account("persoonlijk", iban="BE01", balance=100000)
+    add_tx(me, -100000, "DEGIRO", "storting")
+    categorize.apply_all()
+    degiro.save_snapshot(parsed, date(2026, 12, 1))
+    degiro.save_snapshot(parsed, date(2026, 12, 1))       # zelfde dag vervangt
+    info = degiro.latest()
+    assert info["total"] == 126574 and info["deposits"] == 100000 and info["gain"] == 26574
+    assert len(degiro.history()) == 1
+    nw = budget.networth()
+    assert nw["invest"] == 126574 and nw["mine"] == 100000 + 126574
+    en = degiro.parse_portfolio(b"Product,Symbol/ISIN,Amount,Closing,Local value,,Value in EUR\nETF X,IE000,2,10.5,EUR,21.00,21.00\n")
+    assert en["total_cents"] == 2100
+    with pytest.raises(ValueError):
+        degiro.parse_portfolio(b"iets,anders\n1,2\n")
+
+
+def test_review_from_hides_old_uncategorized():
+    me = add_account("persoonlijk", iban="BE01")
+    add_tx(me, -1000, "OUDE WINKEL", d="2025-03-01")
+    add_tx(me, -1000, "NIEUWE WINKEL")
+    assert budget.uncategorized_count() == 2
+    db.set_setting("review_from", "2025-10-20")
+    assert budget.uncategorized_count() == 1

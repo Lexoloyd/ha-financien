@@ -242,7 +242,7 @@ function mountCharts() {
     const data = JSON.parse(host.querySelector('script[type="application/json"]').textContent);
     const act = data.act || [], proj = (data.proj || []).slice(1);
     const xs = [...act.map(p => p.date), ...proj.map(p => p.date)];
-    const series = [{ name: host.dataset.chart === 'worth' ? 'Vermogen' : 'Saldo', values: [...act.map(p => p.cents), ...proj.map(() => null)], cls: 'ln-main', key: '--color-accent' }];
+    const series = [{ name: host.dataset.name || 'Saldo', values: [...act.map(p => p.cents), ...proj.map(() => null)], cls: 'ln-main', key: '--color-accent' }];
     if (proj.length) {
       const pv = act.map(() => null); pv[act.length - 1] = act[act.length - 1].cents;
       series.push({ name: 'Verwacht', values: [...pv, ...proj.map(p => p.cents)], cls: 'ln-proj', key: '--color-accent', dash: true });
