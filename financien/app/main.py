@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import budget, categorize, charts, db, degiro, eb, ha, icons, loans, manual, sensors, startconfig, sync
+from . import budget, categorize, charts, db, degiro, eb, ha, icons, loans, manual, sensors, startconfig, sync, tailnet
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("financien")
@@ -68,6 +68,7 @@ def _startup() -> None:
     except Exception:  # noqa: BLE001
         log.exception("Categorieën of handmatige rekeningen bijwerken mislukt")
     threading.Thread(target=sync.scheduler_loop, args=(_stop,), daemon=True).start()
+    threading.Thread(target=tailnet.startup, daemon=True).start()
     try:
         sensors.publish()
     except Exception:  # noqa: BLE001
@@ -76,11 +77,14 @@ def _startup() -> None:
 
 @app.middleware("http")
 async def only_ingress(request: Request, call_next):
-    # Alleen Home Assistant Ingress (die al inlogt) mag deze app bereiken.
+    # Alleen Home Assistant Ingress (die al inlogt) of je eigen Tailscale-adres mag deze app bereiken.
+    # Via Tailscale komt het verzoek van tailscaled op 127.0.0.1, met de aangemelde gebruiker erbij.
     client = request.client.host if request.client else ""
-    if not DEV and client not in (INGRESS_IP, "127.0.0.1"):
-        return PlainTextResponse("Alleen bereikbaar via Home Assistant.", status_code=403)
-    return await call_next(request)
+    if DEV or client == INGRESS_IP:
+        return await call_next(request)
+    if client == "127.0.0.1" and tailnet.allowed(request.headers.get("Tailscale-User-Login", "")):
+        return await call_next(request)
+    return PlainTextResponse("Alleen bereikbaar via Home Assistant of je eigen Tailscale-adres.", status_code=403)
 
 
 def base_path(request: Request) -> str:
@@ -587,7 +591,60 @@ def settings_page(request: Request):
     return render(request, "settings.html", s=s, accounts=budget.accounts(), consent=sync.consent_info(),
                   configured=eb.is_configured(), key_present=eb.key_path().exists(), log_rows=log_rows,
                   loans=budget.loan_status(), default_redirect=sync.default_redirect_url(),
-                  iban_suggestions=manual.iban_suggestions())
+                  iban_suggestions=manual.iban_suggestions(), ts=tailnet.status(),
+                  via_tailscale=bool(request.headers.get("Tailscale-User-Login")))
+
+
+@app.post("/instellingen/tailscale")
+def settings_tailscale(request: Request, hostname: str = Form("financien")):
+    if not tailnet.available():
+        return go(request, "instellingen", "Tailscale zit niet in deze versie van de add-on")
+    s = tailnet.connect(hostname)
+    if s["state"] == "Running":
+        return go(request, "instellingen", "Verbonden met Tailscale")
+    if s["auth_url"]:
+        return go(request, "instellingen", "Open de aanmeldlink om de app toe te voegen aan je Tailscale-netwerk")
+    return go(request, "instellingen", "Tailscale start op, vernieuw zo meteen")
+
+
+@app.post("/instellingen/tailscale/vernieuw")
+def settings_tailscale_refresh(request: Request):
+    if tailnet.enabled() and not tailnet.daemon_running():
+        tailnet.start_daemon()
+    s = tailnet.ensure_serve()
+    return go(request, "instellingen", "Klaar: je eigen adres werkt" if s.get("serve_ok") else "Bijgewerkt")
+
+
+@app.post("/instellingen/tailscale/gebruikers")
+def settings_tailscale_users(request: Request, users: str = Form("")):
+    clean = ",".join(u.strip().lower() for u in users.replace(";", ",").split(",") if u.strip())
+    if request.headers.get("Tailscale-User-Login") and clean and \
+            request.headers["Tailscale-User-Login"].lower() not in clean.split(","):
+        return go(request, "instellingen", "Je kan jezelf niet buitensluiten")
+    db.set_setting("tailscale_users", clean)
+    return go(request, "instellingen", "Opgeslagen")
+
+
+@app.post("/instellingen/tailscale/uit")
+def settings_tailscale_off(request: Request):
+    if request.headers.get("Tailscale-User-Login"):
+        return go(request, "instellingen", "Koppel los via Home Assistant, niet via het Tailscale-adres zelf")
+    tailnet.disconnect()
+    return go(request, "instellingen", "Tailscale losgekoppeld")
+
+
+@app.get("/manifest.webmanifest")
+def manifest():
+    return JSONResponse({
+        "name": "Financiën", "short_name": "Financiën", "lang": "nl-BE",
+        "start_url": "./", "scope": "./", "display": "standalone",
+        "background_color": "#faf7ef", "theme_color": "#faf7ef",
+        "icons": [
+            {"src": "static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "static/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+            {"src": "static/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+    }, media_type="application/manifest+json")
 
 
 @app.post("/instellingen/bank")

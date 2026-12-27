@@ -1,5 +1,5 @@
 name: Financiën
-version: "0.4.1"
+version: "0.5.0"
 slug: financien
 description: Persoonlijke financiën met automatische bankimport via Enable Banking
 url: https://github.com/Lexoloyd/ha-financien

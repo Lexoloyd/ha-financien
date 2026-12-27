@@ -567,3 +567,42 @@ def test_degiro_shares_for_the_kids():
     assert degiro.latest()["kids"] == 112500
     degiro.remove_allocation(info["kids_by_who"][0]["items"][0]["id"])
     assert degiro.latest()["kids"] == 67500
+
+
+def test_tailscale_access_and_manifest(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    monkeypatch.setattr(main, "DEV", False)
+
+    def from_ip(ip):
+        async def wrapped(scope, receive, send):
+            if scope["type"] == "http":
+                scope = {**scope, "client": (ip, 50000)}
+            await main.app(scope, receive, send)
+        return TestClient(wrapped)
+
+    with TestClient(main.app), from_ip("127.0.0.1") as local, from_ip("172.30.32.2") as ingress, \
+            from_ip("192.168.1.20") as lan:
+        assert ingress.get("/").status_code == 200
+        assert lan.get("/").status_code == 403
+        login = {"Tailscale-User-Login": "jij@voorbeeld.be"}
+        assert local.get("/").status_code == 403                    # geen Tailscale-gebruiker
+        assert local.get("/", headers=login).status_code == 403     # Tailscale staat uit
+        db.set_setting("tailscale_enabled", "1")
+        assert local.get("/", headers=login).status_code == 200
+        assert db.get_setting("tailscale_last_user") == "jij@voorbeeld.be"
+        db.set_setting("tailscale_users", "iemand@anders.be")
+        assert local.get("/", headers=login).status_code == 403
+        r = ingress.get("/manifest.webmanifest")
+        assert r.json()["display"] == "standalone" and len(r.json()["icons"]) == 3
+        assert ingress.get("/static/icons/icon-192.png").status_code == 200
+        # Via Tailscale kan je jezelf niet buitensluiten of het adres uitzetten
+        db.set_setting("tailscale_users", "")
+        r = local.post("/instellingen/tailscale/gebruikers", data={"users": "iemand@anders.be"}, headers=login,
+                       follow_redirects=False)
+        assert db.get_setting("tailscale_users") == ""
+        local.post("/instellingen/tailscale/uit", headers=login, follow_redirects=False)
+        assert db.get_setting("tailscale_enabled") == "1"
+        assert ">App op je gsm<" in ingress.get("/instellingen").text

@@ -116,6 +116,49 @@
   </form>
 </section>
 
+<section class="card" id="gsm">
+  <h2>App op je gsm</h2>
+  {% if not ts.available %}
+  <p class="muted">Deze versie van de add-on heeft geen Tailscale aan boord.</p>
+  {% elif not ts.enabled %}
+  <p>Geef Financiën een eigen adres op je Tailscale-netwerk. Dan zet je het als icoon op je beginscherm en opent het schermvullend, zonder eerst Home Assistant te openen. Alleen toestellen op jouw Tailscale-netwerk kunnen erbij.</p>
+  <form method="post" action="instellingen/tailscale" class="fields">
+    <div><label for="ts-host">Naam van het toestel</label><input id="ts-host" type="text" name="hostname" value="{{ ts.hostname }}" pattern="[a-zA-Z0-9-]+" required>
+      <p class="small muted">Wordt het begin van het adres: naam.jouw-tailnet.ts.net</p></div>
+    <div class="full"><button>Verbinden met Tailscale</button></div>
+  </form>
+  {% elif ts.state == 'Running' %}
+  {% if ts.serve_url %}
+  <p>Bijna klaar. Tailscale moet nog HTTPS-adressen toelaten op je netwerk. <a href="{{ ts.serve_url }}" target="_blank" rel="noopener">Zet dat aan bij Tailscale</a> en kom dan terug.</p>
+  <form method="post" action="instellingen/tailscale/vernieuw"><button>Ik heb het aangezet</button></form>
+  {% else %}
+  <p class="field-label">Je eigen adres</p>
+  <p class="ts-url"><a href="{{ ts.url }}" target="_blank" rel="noopener">{{ ts.url }}</a> <button type="button" class="ghost small" data-copy="{{ ts.url }}">Kopieer</button></p>
+  <ol class="steps-list small">
+    <li>Open het adres op je gsm. Tailscale moet daar aan staan.</li>
+    <li>iPhone: in Safari tik je op Deel en dan Zet op beginscherm. Android: in Chrome tik je op het menu en dan Toevoegen aan startscherm.</li>
+    <li>Tip: zet bij Tailscale (Machines, dit toestel) de sleutelvervaldatum uit, anders moet je over een half jaar opnieuw aanmelden.</li>
+  </ol>
+  {% endif %}
+  <form method="post" action="instellingen/tailscale/gebruikers" class="fields">
+    <div class="full"><label for="ts-users">Wie mag erbij</label><input id="ts-users" type="text" name="users" value="{{ ts.users }}" placeholder="Iedereen op je Tailscale-netwerk">
+      <p class="small muted">Tailscale-accounts gescheiden door komma's. Leeg is iedereen op je netwerk.{% if ts.last_user %} Laatst geopend door {{ ts.last_user }}.{% endif %}</p></div>
+    <div class="full"><button class="ghost">Opslaan</button></div>
+  </form>
+  {% else %}
+  {% if ts.auth_url %}
+  <p>Meld de app aan op je Tailscale-netwerk: open de link, log in met je Tailscale-account en keur het toestel goed.</p>
+  <p><a class="btn" href="{{ ts.auth_url }}" target="_blank" rel="noopener">Aanmelden bij Tailscale</a></p>
+  {% else %}
+  <p class="muted">Tailscale start op ({{ ts.state }}).</p>
+  {% endif %}
+  <form method="post" action="instellingen/tailscale/vernieuw"><button class="ghost">Vernieuwen</button></form>
+  {% endif %}
+  {% if ts.enabled and not via_tailscale %}
+  <form method="post" action="instellingen/tailscale/uit" data-confirm="Het eigen adres uitzetten? Het icoon op je gsm werkt dan niet meer."><button class="danger ghost small">Loskoppelen</button></form>
+  {% endif %}
+</section>
+
 <section class="card">
   <h2>Algemeen</h2>
   <form method="post" action="instellingen/algemeen">

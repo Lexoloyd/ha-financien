@@ -59,3 +59,15 @@ Je krijgt een melding in HA wanneer de bankkoppeling binnen 14 dagen verloopt of
 - Alles staat in `/data` van de add-on (mee in je HA-backups). De `.pem`-sleutel ook.
 - Enkel Enable Banking en je bank zien je bankgegevens. Er wordt niets anders naar buiten gestuurd.
 - De app weigert elk verkeer dat niet via Home Assistant Ingress komt.
+
+## App op je gsm (eigen Tailscale-adres)
+
+In Instellingen, App op je gsm, geef je Financiën een eigen toestel op je Tailscale-netwerk
+(bv. `https://financien.jouw-tailnet.ts.net`). Daarna zet je het adres op je beginscherm: het opent
+schermvullend als een app.
+
+- Je meldt het toestel één keer aan via de link die de app toont. Er is geen sleutel in de configuratie nodig.
+- Alleen verzoeken via Tailscale serve met een aangemelde Tailscale-gebruiker komen binnen. Optioneel
+  beperk je dat tot bepaalde accounts.
+- Tailscale draait in userspace in de add-on en stuurt geen logboeken naar Tailscale (`--no-logs-no-support`).
+- Zet bij Tailscale de sleutelvervaldatum van dit toestel uit, anders moet je na 180 dagen opnieuw aanmelden.

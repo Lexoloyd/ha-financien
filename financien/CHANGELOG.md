@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- App op je gsm: Financiën krijgt op vraag een eigen adres op je Tailscale-netwerk en kan als icoon op je beginscherm (schermvullend, zonder Home Assistant eerst te openen).
+- Eigen app-icoon en webapp-manifest.
+- Toegang via dat adres alleen voor aangemelde Tailscale-gebruikers, optioneel beperkt tot bepaalde accounts.
+- Het add-on-image is groter (ongeveer 80 MB) door de Tailscale-programma's.
+
 ## 0.4.1
 
 - Stuks van een ETF toekennen aan een kind (Vermogen, bij elke positie). De toekenning hangt aan het ISIN en blijft gelden bij een nieuwe upload.
