@@ -463,3 +463,37 @@ def test_manual_savings_account_follows_transfers():
     assert budget.savings_balance() == 183000
     with pytest.raises(ValueError):
         manual.create("Dubbel", "BE99 0000 0000 0099", 0)
+
+
+def test_income_and_costs_stay_apart():
+    me = add_account("persoonlijk", iban="BE01")
+    refund = add_tx(me, 4500, "LIBERALE MUTUALITEIT", "terugbetaling")
+    fee = add_tx(me, -1250, "LIBERALE MUTUALITEIT", "bijdrage")
+    shop_refund = add_tx(me, 1999, "BOL.COM", "terugbetaling")
+    categorize.apply_all()
+    name = lambda i: (db.q1("SELECT c.name FROM transactions t LEFT JOIN categories c ON c.id = t.category_id WHERE t.id = ?", (i,)) or {})["name"]
+    assert name(refund) == "Terugbetalingen" and name(fee) == "Ziekenfonds"
+    assert name(shop_refund) is None              # Shopping is een kost, dus niet voor een ontvangst
+    # Een oude, verkeerde indeling wordt weggehaald
+    with db.tx() as c:
+        c.execute("UPDATE transactions SET category_id = ?, category_manual = 1 WHERE id = ?", (cat("Shopping"), shop_refund))
+        c.execute("UPDATE transactions SET category_id = ?, category_manual = 1 WHERE id = ?", (cat("Loon"), fee))
+    assert categorize.clear_mismatches() == 2
+    assert name(shop_refund) is None and name(fee) is None
+    assert categorize.fits("variabel", -100) and not categorize.fits("variabel", 100)
+    assert categorize.fits("sparen", 100) and categorize.fits("sparen", -100) and not categorize.fits("inkomen", -100)
+
+
+def test_detail_page_rejects_wrong_category(eb_key):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    me = add_account("persoonlijk", iban="BE01")
+    tid = add_tx(me, 2500, "IEMAND", "terug")
+    with TestClient(main.app) as client:
+        r = client.get(f"/transacties/{tid}")
+        assert "Terugbetalingen" in r.text and ">Boodschappen<" not in r.text and "save-bar" in r.text
+        r = client.post(f"/transacties/{tid}", data={"category_id": str(cat("Boodschappen"))}, follow_redirects=False)
+        assert "past%20niet" in r.headers["location"]
+        assert db.q1("SELECT category_id FROM transactions WHERE id = ?", (tid,))["category_id"] is None

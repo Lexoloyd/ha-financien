@@ -13,7 +13,7 @@
 </select>
 {%- endmacro %}
 {% block content %}
-{% set main_groups = ('Variabele kosten', 'Vaste kosten', 'Inkomsten') if t.amount_cents > 0 else ('Variabele kosten', 'Vaste kosten') %}
+{% set main_groups = ('Inkomsten',) if t.amount_cents > 0 else ('Variabele kosten', 'Vaste kosten') %}
 <section class="card" aria-labelledby="h-tx">
   <div class="item">
     {{ catico(t.cat_name, None, open=(t.category_id is none)) }}
@@ -80,7 +80,7 @@
 
   <label for="t-note">Notitie</label>
   <input id="t-note" type="text" name="note" value="{{ t.note or '' }}">
-  <button class="block">Bewaar</button>
+  <div class="save-bar"><button class="block">Bewaar</button></div>
 </form>
 
 {% if t.amount_cents > 0 and t.role != 'gezamenlijk' %}

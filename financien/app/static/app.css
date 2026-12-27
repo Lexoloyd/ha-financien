@@ -562,3 +562,7 @@ main > * { min-width: 0; }
 .page > *, .cols > *, .col > * { min-width: 0; }
 .search input[type=search] { min-height: 0; padding: 0; border: 0; background: transparent; outline: none; }
 .page .chips { padding-bottom: var(--space-2xs); }
+/* Bewaar-knop schuift mee zolang het formulier in beeld is */
+.save-bar { position: sticky; bottom: var(--space-sm); z-index: 2; margin: var(--space-md) calc(-1 * var(--space-sm)) 0; padding: var(--space-sm); border-radius: var(--radius-input); background: var(--light); box-shadow: 0 -8px 16px -12px color-mix(in oklab, var(--color-ink) 30%, transparent); }
+@media (max-width: 60rem) { .save-bar { bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + var(--space-xs)); } }
+.catopt span { overflow-wrap: break-word; hyphens: auto; }

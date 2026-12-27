@@ -10,7 +10,7 @@ _BY_NAME = [
     ("ziekenfonds", "heart"), ("gezond", "heart"), ("belasting", "receipt"), ("kinderopvang", "kid"),
     ("kids", "kid"), ("rekeningkost", "card"), ("vrije tijd", "sun"), ("uitstap", "sun"),
     ("shopping", "tag"), ("cadeau", "gift"), ("reis", "plane"), ("kredietkaart", "card"),
-    ("loon", "cash"), ("groeipakket", "kid"), ("teruggave", "receipt"), ("inkomst", "cash"),
+    ("terugbetal", "cash"), ("loon", "cash"), ("groeipakket", "kid"), ("teruggave", "receipt"), ("inkomst", "cash"),
     ("bijdrage", "users"), ("partner", "users"), ("sparen", "pig"), ("beleggen", "trend"),
     ("overschrijving", "swap"),
 ]

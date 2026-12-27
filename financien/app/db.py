@@ -174,6 +174,7 @@ DEFAULT_CATEGORIES = [
     ("Groeipakket", "inkomen", "👶", 2),
     ("Belastingteruggave", "inkomen", "🏛️", 3),
     ("Overige inkomsten", "inkomen", "➕", 4),
+    ("Terugbetalingen", "inkomen", "", 5),
     ("Bijdrage gezamenlijke rekening", "bijdrage", "🏠", 10),
     ("Hypotheek", "vast", "🏡", 11),
     ("Nutsvoorzieningen", "vast", "💡", 12),
@@ -205,6 +206,9 @@ DEFAULT_CATEGORIES = [
     ("Afrekening partner", "transfer", "🤝", 61),
 ]
 
+MUTUALITEITEN = ("CHRISTELIJKE MUTUALITEIT", "HELAN", "SOLIDARIS", "PARTENA ZIEKENFONDS",
+                 "LIBERALE MUTUALITEIT", "ZORGKAS", "VLAAMSE SOCIALE BESCHERMING")
+
 # (patroon, categorie, teken) – algemene Belgische handelaars, niets persoonlijks
 DEFAULT_RULES = [
     *[(p, "Boodschappen", "uit") for p in (
@@ -225,9 +229,8 @@ DEFAULT_RULES = [
     *[(p, "Verzekeringen", "uit") for p in (
         "ETHIAS", "AXA ", "AG INSURANCE", "BALOISE", "DVV ", "KBC VERZEKERING",
         "P&V", "ALLIANZ", "VIVIUM", "FEDERALE VERZEKERING")],
-    *[(p, "Ziekenfonds", "alle") for p in (
-        "CHRISTELIJKE MUTUALITEIT", "HELAN", "SOLIDARIS", "PARTENA ZIEKENFONDS",
-        "LIBERALE MUTUALITEIT", "ZORGKAS", "VLAAMSE SOCIALE BESCHERMING")],
+    *[(p, "Ziekenfonds", "uit") for p in MUTUALITEITEN],
+    *[(p, "Terugbetalingen", "in") for p in MUTUALITEITEN],
     *[(p, "Belastingen", "uit") for p in ("FOD FINANCIEN", "SPF FINANCES", "VLABEL", "VERKEERSBELASTING")],
     *[(p, "Belastingteruggave", "in") for p in ("FOD FINANCIEN", "SPF FINANCES")],
     *[(p, "Brandstof & vervoer", "uit") for p in (
@@ -347,6 +350,29 @@ def init() -> None:
                     "INSERT INTO rules(pattern, field, sign, category_id, priority, builtin) VALUES (?,?,?,?,?,1)",
                     (pattern.strip() if not pattern.endswith(" ") else pattern, "tekst", sign, cat_ids[cat], 1),
                 )
+        _upgrade_defaults(c)
+
+
+def _upgrade_defaults(c) -> None:
+    """Nieuwe standaardcategorieën en -regels ook in bestaande databanken."""
+    have = {r["name"] for r in c.execute("SELECT name FROM categories")}
+    new = set()
+    for name, grp, icon, sort in DEFAULT_CATEGORIES:
+        if name not in have:
+            c.execute("INSERT INTO categories(name, grp, icon, sort) VALUES (?,?,?,?)", (name, grp, icon, sort))
+            new.add(name)
+    cat_ids = {r["name"]: r["id"] for r in c.execute("SELECT id, name FROM categories")}
+    # Ingebouwde regels krijgen het teken dat bij hun categorie hoort
+    c.execute("""UPDATE rules SET sign = 'uit' WHERE sign = 'alle'
+                 AND category_id IN (SELECT id FROM categories WHERE grp IN ('vast', 'variabel'))""")
+    c.execute("""UPDATE rules SET sign = 'in' WHERE sign = 'alle'
+                 AND category_id IN (SELECT id FROM categories WHERE grp = 'inkomen')""")
+    # Regels voor een categorie die er net bij kwam (een verwijderde regel komt niet terug)
+    for pattern, cat, sign in DEFAULT_RULES:
+        p = pattern.strip() if not pattern.endswith(" ") else pattern
+        if cat in new:
+            c.execute("INSERT INTO rules(pattern, field, sign, category_id, priority, builtin) VALUES (?,?,?,?,1,1)",
+                      (p, "tekst", sign, cat_ids[cat]))
 
 
 def get_setting(key: str, default: str = "") -> str:

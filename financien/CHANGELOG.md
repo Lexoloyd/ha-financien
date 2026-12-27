@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2
+
+- Inkomsten en kosten blijven gescheiden: een ontvangst kan geen kostcategorie krijgen en een uitgave geen inkomstencategorie. Sparen, beleggen en overschrijvingen kunnen beide.
+- Bestaande betalingen met een categorie die niet past, worden weer "nog te bekijken".
+- Nieuwe categorie Terugbetalingen (inkomsten). Terugbetalingen van het ziekenfonds komen daar, de bijdrage blijft bij Ziekenfonds.
+- De Bewaar-knop op de detailpagina schuift mee, je hoeft niet meer naar beneden te scrollen.
+- De detailpagina toont alleen categorieën die bij de betaling passen.
+
 ## 0.3.1
 
 - Rekening zonder bankkoppeling (Instellingen, onderaan): voor een spaarrekening die je bank niet deelt. Je vult één keer het saldo in, daarna volgt het uit je overschrijvingen van en naar die rekening.

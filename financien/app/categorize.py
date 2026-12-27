@@ -21,6 +21,28 @@ def _own_accounts() -> dict[str, dict]:
     }
 
 
+COST_GROUPS = ("vast", "variabel")
+INCOME_GROUPS = ("inkomen",)
+
+
+def fits(grp: str | None, amount_cents: int) -> bool:
+    """Kosten alleen voor uitgaven, inkomsten alleen voor ontvangsten. Sparen, beleggen en
+    overschrijvingen kunnen beide kanten op."""
+    if grp is None or not amount_cents:
+        return True
+    if amount_cents < 0:
+        return grp not in INCOME_GROUPS
+    return grp not in COST_GROUPS
+
+
+def sign_for(grp: str | None, fallback: str = "alle") -> str:
+    if grp in COST_GROUPS:
+        return "uit"
+    if grp in INCOME_GROUPS:
+        return "in"
+    return fallback
+
+
 def _cat_id(name: str) -> int | None:
     row = db.category_by_name(name)
     return row["id"] if row else None
@@ -60,6 +82,8 @@ def match_rule(tx, rules=None) -> int | None:
             continue
         if r["sign"] == "uit" and amount > 0:
             continue
+        if not fits(r["grp"], amount):
+            continue
         if r["field"] == "iban":
             if cp_iban and cp_iban == norm_iban(r["pattern"]):
                 return r["category_id"]
@@ -73,8 +97,30 @@ def match_rule(tx, rules=None) -> int | None:
 def load_rules():
     # Eigen regels (hogere prioriteit) eerst, daarna de ingebouwde. IBAN-regels voor tekstregels.
     return db.q(
-        "SELECT * FROM rules ORDER BY priority DESC, CASE field WHEN 'iban' THEN 0 ELSE 1 END, id DESC"
+        """SELECT r.*, c.grp FROM rules r JOIN categories c ON c.id = r.category_id
+           ORDER BY r.priority DESC, CASE r.field WHEN 'iban' THEN 0 ELSE 1 END, r.id DESC"""
     )
+
+
+def clear_mismatches() -> int:
+    """Haal kost-categorieën van ontvangsten en inkomsten-categorieën van uitgaven weg (ook manuele)."""
+    with db.tx() as c:
+        n = c.execute(
+            f"""UPDATE transactions SET category_id = NULL, category_manual = 0
+                WHERE category_id IN (SELECT id FROM categories WHERE grp IN ({','.join('?' * len(COST_GROUPS))}))
+                  AND amount_cents > 0""", COST_GROUPS).rowcount
+        n += c.execute(
+            f"""UPDATE transactions SET category_id = NULL, category_manual = 0
+                WHERE category_id IN (SELECT id FROM categories WHERE grp IN ({','.join('?' * len(INCOME_GROUPS))}))
+                  AND amount_cents < 0""", INCOME_GROUPS).rowcount
+        c.execute(
+            f"""UPDATE tx_splits SET category_id = NULL WHERE id IN (
+                  SELECT s.id FROM tx_splits s JOIN transactions t ON t.id = s.transaction_id
+                  JOIN categories c ON c.id = s.category_id
+                  WHERE (t.amount_cents > 0 AND c.grp IN ({','.join('?' * len(COST_GROUPS))}))
+                     OR (t.amount_cents < 0 AND c.grp IN ({','.join('?' * len(INCOME_GROUPS))})))""",
+            (*COST_GROUPS, *INCOME_GROUPS))
+    return n
 
 
 def categorize_tx(tx, account_role: str, own=None, rules=None) -> int | None:

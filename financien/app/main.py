@@ -61,9 +61,11 @@ def _startup() -> None:
         if url:
             db.set_setting("eb_redirect_url", url)
     try:
+        if categorize.clear_mismatches():
+            categorize.apply_all()
         manual.refresh()
     except Exception:  # noqa: BLE001
-        log.exception("Handmatige rekeningen bijwerken mislukt")
+        log.exception("Categorieën of handmatige rekeningen bijwerken mislukt")
     threading.Thread(target=sync.scheduler_loop, args=(_stop,), daemon=True).start()
     try:
         sensors.publish()
@@ -105,10 +107,13 @@ def render(request: Request, name: str, **ctx) -> HTMLResponse:
     return templates.TemplateResponse(request, name, ctx)
 
 
-def categories_grouped():
+def categories_grouped(amount_cents: int | None = None):
+    """Categorieën per groep. Met een bedrag: alleen wat erbij past (geen kosten voor ontvangsten en omgekeerd)."""
     groups = [("variabel", "Variabele kosten"), ("vast", "Vaste kosten"), ("inkomen", "Inkomsten"),
               ("sparen", "Sparen"), ("beleggen", "Beleggen"), ("bijdrage", "Bijdrage"), ("transfer", "Overschrijvingen")]
     cats = db.q("SELECT * FROM categories ORDER BY sort, name")
+    if amount_cents:
+        cats = [c for c in cats if categorize.fits(c["grp"], amount_cents)]
     return [(label, [c for c in cats if c["grp"] == g]) for g, label in groups]
 
 
@@ -252,7 +257,7 @@ def transaction(request: Request, tx_id: int, terug: str = ""):
         "SELECT COUNT(*) AS n FROM transactions WHERE id != ? AND counterparty = ? AND counterparty != ''",
         (tx_id, t["counterparty"]),
     )["n"]
-    return render(request, "transaction.html", t=t, splits=splits, groups=categories_grouped(),
+    return render(request, "transaction.html", t=t, splits=splits, groups=categories_grouped(t["amount_cents"]),
                   pots=budget.pots(), rule_field=field, rule_pattern=pattern, similar=similar,
                   split_rest=t["amount_cents"] - sum(s["amount_cents"] for s in splits), terug=terug)
 
@@ -263,6 +268,11 @@ def transaction_save(request: Request, tx_id: int, category_id: str = Form(""), 
                      my_share: str = Form("100"), pot_id: str = Form(""), note: str = Form(""), terug: str = Form("")):
     t = db.q1("SELECT * FROM transactions WHERE id = ?", (tx_id,))
     cid = int(category_id) if category_id else None
+    if cid:
+        cat = db.q1("SELECT name, grp FROM categories WHERE id = ?", (cid,))
+        if cat and not categorize.fits(cat["grp"], t["amount_cents"]):
+            soort = "een ontvangst" if t["amount_cents"] > 0 else "een uitgave"
+            return go(request, f"transacties/{tx_id}", f"{cat['name']} past niet bij {soort}. Kies een andere categorie.")
     # Schuifregelaar: 100 = alleen ik (niet gedeeld). Het oude vinkje 'shared' blijft werken.
     try:
         share = max(0.0, min(1.0, float(my_share.replace(",", ".")) / 100))
@@ -283,7 +293,7 @@ def transaction_save(request: Request, tx_id: int, category_id: str = Form(""), 
             c.execute("INSERT INTO pot_moves(pot_id, date, amount_cents, note, transaction_id) VALUES (?,?,?,?,?)",
                       (pid, t["booking_date"], t["amount_cents"], t["counterparty"] or t["description"][:60], tx_id))
         if remember and cid and rule_pattern.strip():
-            sign = "uit" if t["amount_cents"] < 0 else "in"
+            sign = "uit" if t["amount_cents"] < 0 else "in"  # een regel geldt alleen in dezelfde richting
             c.execute("INSERT INTO rules(pattern, field, sign, category_id, priority) VALUES (?,?,?,?,10)",
                       (rule_pattern.strip(), rule_field, sign, cid))
     if remember and cid:
@@ -299,6 +309,10 @@ def split_add(request: Request, tx_id: int, amount: str = Form(...), category_id
     if not t or not cents:
         return go(request, f"transacties/{tx_id}", "Ongeldig bedrag")
     cents = -abs(cents) if t["amount_cents"] < 0 else abs(cents)
+    if category_id:
+        cat = db.q1("SELECT name, grp FROM categories WHERE id = ?", (int(category_id),))
+        if cat and not categorize.fits(cat["grp"], t["amount_cents"]):
+            return go(request, f"transacties/{tx_id}", f"{cat['name']} past niet bij deze betaling.")
     with db.tx() as c:
         c.execute("INSERT INTO tx_splits(transaction_id, amount_cents, category_id, note) VALUES (?,?,?,?)",
                   (tx_id, cents, int(category_id) if category_id else None, note))
@@ -707,6 +721,8 @@ def settings_rules(request: Request):
 @app.post("/instellingen/regels")
 def settings_rules_add(request: Request, pattern: str = Form(...), category_id: int = Form(...),
                        sign: str = Form("alle"), field: str = Form("tekst")):
+    cat = db.q1("SELECT grp FROM categories WHERE id = ?", (category_id,))
+    sign = categorize.sign_for(cat["grp"] if cat else None, sign)
     with db.tx() as c:
         c.execute("INSERT INTO rules(pattern, field, sign, category_id, priority) VALUES (?,?,?,?,10)",
                   (pattern.strip(), field, sign, category_id))
