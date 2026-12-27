@@ -56,7 +56,7 @@
       <section class="region" data-region="invest" aria-labelledby="h-inv">
         <div class="region-head"><h2 id="h-inv">Beleggingen</h2>{% if invest %}<span class="region-note">stand van {{ invest.date|nicedatey }}</span>{% endif %}</div>
         {% if invest %}
-        <p class="loan-line"><span class="owe-figure num">{{ invest.total|euro0 }}</span><span>bij DEGIRO</span></p>
+        <p class="loan-line"><span class="owe-figure num">{{ invest.total|euro0 }}</span><span>bij DEGIRO{% if invest.kids %}, waarvan {{ invest.kids|euro0 }} voor de kinderen{% endif %}</span></p>
         <dl class="stats">
           {% if invest.deposits > 0 %}
           <div><dt>Ingelegd</dt><dd class="num">{{ invest.deposits|euro0 }}</dd></div>
@@ -70,11 +70,28 @@
         </div>
         {% endif %}
         <ul class="rows">
+          {% set kid_names = (accounts|selectattr('role', 'equalto', 'kids')|map(attribute='display_name')|list) + (invest.kids_by_who|map(attribute='who')|list) %}
+          <datalist id="kid-names">{% for n in kid_names|unique %}<option value="{{ n }}"></option>{% endfor %}</datalist>
           {% for pos in invest.positions %}
-          <li><span><span class="row-name">{{ pos.product }}</span>
-            <span class="row-sub">{% if pos.quantity %}{{ pos.quantity|round(4)|string|replace('.0', '')|replace('.', ',') }} stuks{% endif %}{% if pos.price %} aan {{ '%.2f'|format(pos.price)|replace('.', ',') }} {{ pos.currency }}{% endif %}, {{ pos.pct|round|int }}&nbsp;%</span>
-            <span class="bar" aria-hidden="true"><span style="width: {{ pos.pct }}%"></span></span></span>
-            <span class="num">{{ pos.value_cents|euro0 }}</span></li>
+          <li class="pos"><span class="grow"><span class="row-name">{{ pos.product }}</span>
+            <span class="row-sub">{% if pos.quantity %}{{ pos.quantity|qty }} stuks{% endif %}{% if pos.price %} aan {{ '%.2f'|format(pos.price)|replace('.', ',') }} {{ pos.currency }}{% endif %}, {{ pos.pct|round|int }}&nbsp;%</span>
+            <span class="bar" aria-hidden="true"><span style="width: {{ pos.pct }}%"></span></span>
+            {% for a in pos.allocs %}
+            <span class="alloc">{{ icon('kid') }}<span>{{ a.quantity|qty }} stuks voor {{ a.who }}, <span class="nw">{{ a.value_cents|euro0 }}</span></span>
+              <form method="post" action="vermogen/kinderen/{{ a.id }}/verwijder" class="inline" data-confirm="Toekenning aan {{ a.who }} verwijderen?"><button class="danger small" aria-label="Verwijderen">{{ icon('x') }}</button></form></span>
+            {% endfor %}
+            {% if pos.quantity and pos.kids_quantity < pos.quantity %}
+            <details class="alloc-add"><summary class="small">Stuks toekennen aan een kind</summary>
+              <form method="post" action="vermogen/kinderen" class="alloc-form">
+                <input type="hidden" name="key" value="{{ pos.key }}"><input type="hidden" name="product" value="{{ pos.product }}">
+                <div><label for="w-{{ loop.index }}">Voor wie</label><input id="w-{{ loop.index }}" type="text" name="who" list="kid-names" required placeholder="Naam"></div>
+                <div><label for="q-{{ loop.index }}">Stuks</label><input id="q-{{ loop.index }}" type="number" name="quantity" min="0" step="any" max="{{ pos.quantity - pos.kids_quantity }}" value="{{ (pos.quantity - pos.kids_quantity)|qty|replace(',', '.') }}" required></div>
+                <button class="small">Toekennen</button>
+              </form>
+            </details>
+            {% endif %}
+            </span>
+            <span class="num">{{ pos.value_cents|euro0 }}{% if pos.kids_value %}<span class="row-sub">jij {{ (pos.value_cents - pos.kids_value)|euro0 }}</span>{% endif %}</span></li>
           {% endfor %}
           {% if invest.cash %}<li><span><span class="row-name">Cash bij DEGIRO</span></span><span class="num">{{ invest.cash|euro0 }}</span></li>{% endif %}
         </ul>
@@ -115,11 +132,16 @@
       <section class="region kids" aria-labelledby="h-kids">
         <div class="region-head"><h2 id="h-kids">Voor de kinderen</h2><span class="region-note num">{{ nw.kids|euro0 }}</span></div>
         {% set kids = accounts|selectattr('role', 'equalto', 'kids')|list %}
-        {% if kids %}
+        {% if kids or (invest and invest.kids_by_who) %}
         <ul class="rows">
-          {% for a in kids %}<li><span><span class="row-name">{{ a.display_name }}</span></span><span class="num">{{ (a.balance_cents or 0)|euro0 }}</span></li>{% endfor %}
+          {% for a in kids %}<li><span><span class="row-name">{{ a.display_name }}</span><span class="row-sub">Rekening</span></span><span class="num">{{ (a.balance_cents or 0)|euro0 }}</span></li>{% endfor %}
+          {% if invest %}{% for w in invest.kids_by_who %}
+          <li><span><span class="row-name">{{ w.who }}</span>
+            <span class="row-sub">Beleggingen: {% for it in w["items"] %}{{ it.quantity|qty }} {{ it.product|truncate(28, True, '…') }}{{ ', ' if not loop.last }}{% endfor %}</span></span>
+            <span class="num">{{ w.value_cents|euro0 }}</span></li>
+          {% endfor %}{% endif %}
         </ul>
-        <p class="hint">Telt niet mee in jouw vermogen.</p>
+        <p class="hint">Telt niet mee in jouw vermogen.{% if invest and invest.kids %} De beleggingen staan op jouw DEGIRO-rekening en volgen de koers van je laatste upload.{% endif %}</p>
         {% else %}
         <p class="state-msg">Nog geen rekeningen voor de kinderen. Zet een rekening op soort Kids in Instellingen.</p>
         {% endif %}

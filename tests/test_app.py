@@ -546,3 +546,24 @@ def test_review_from_hides_old_uncategorized():
     assert budget.uncategorized_count() == 2
     db.set_setting("review_from", "2025-10-20")
     assert budget.uncategorized_count() == 1
+
+
+def test_degiro_shares_for_the_kids():
+    from app import degiro
+
+    add_account("kids", iban="BE04", name="Spaarrekening kind", balance=50000)
+    degiro.save_snapshot(degiro.parse_portfolio(DEGIRO_NL.encode()), date(2026, 12, 1))
+    degiro.allocate("IE00B3RBWM25", "VANGUARD", "Kind A", 4)          # 4 van 10 stuks = 450 euro
+    with pytest.raises(ValueError):
+        degiro.allocate("IE00B3RBWM25", "VANGUARD", "Kind B", 7)      # samen meer dan 10
+    degiro.allocate("ie00b3rbwm25", "VANGUARD", "Kind B", 6)
+    info = degiro.latest()
+    assert info["kids"] == 112500 and info["mine"] == 126574 - 112500
+    assert [w["who"] for w in info["kids_by_who"]] == ["Kind A", "Kind B"]
+    nw = budget.networth()
+    assert nw["invest"] == 126574 - 112500 and nw["kids"] == 50000 + 112500
+    # Een nieuwe upload houdt de toekenning
+    degiro.save_snapshot(degiro.parse_portfolio(DEGIRO_NL.encode()), date(2026, 12, 20))
+    assert degiro.latest()["kids"] == 112500
+    degiro.remove_allocation(info["kids_by_who"][0]["items"][0]["id"])
+    assert degiro.latest()["kids"] == 67500

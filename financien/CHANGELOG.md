@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- Stuks van een ETF toekennen aan een kind (Vermogen, bij elke positie). De toekenning hangt aan het ISIN en blijft gelden bij een nieuwe upload.
+- "Voor de kinderen" toont per kind de toegekende beleggingen; ze tellen niet mee in jouw vermogen.
+
 ## 0.4.0
 
 - DEGIRO: laad je portefeuille in op Vermogen (export Portefeuille, CSV). Elke upload is een momentopname: waarde, posities, inleg en winst, en na een paar uploads een verloop.

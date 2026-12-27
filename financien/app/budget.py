@@ -303,8 +303,11 @@ def networth() -> dict:
         rows.append({**a, "my_part": part})
     from . import degiro
 
-    invest = degiro.total_cents()
-    return {"mine": mine + invest, "banks": mine, "invest": invest, "kids": kids, "rows": rows}
+    info = degiro.latest()
+    invest = info["mine"] if info else 0
+    kids_invest = info["kids"] if info else 0
+    return {"mine": mine + invest, "banks": mine, "invest": invest, "kids": kids + kids_invest,
+            "kids_banks": kids, "kids_invest": kids_invest, "rows": rows}
 
 
 def savings_balance() -> int:

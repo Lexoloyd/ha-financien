@@ -40,6 +40,7 @@ templates.env.filters["euro0"] = lambda c: budget.euro(c, decimals=False)
 templates.env.filters["euros"] = lambda c: budget.euro(c, sign=True)
 templates.env.filters["nicedate"] = budget.nice_date
 templates.env.filters["nicedatey"] = lambda d: budget.nice_date(d, year=True)
+templates.env.filters["qty"] = lambda v: f"{(v or 0):g}".replace(".", ",")
 templates.env.filters["plain"] = lambda c: "" if c is None else f"{c / 100:.2f}".replace(".", ",")
 templates.env.globals["ROLE_LABELS"] = budget.ROLE_LABELS
 templates.env.filters["catic"] = lambda name, grp=None: icons.cat_icon(name, grp)
@@ -169,6 +170,22 @@ def worth_page(request: Request):
     return render(request, "worth.html", nw=budget.networth(), loans=budget.loan_status(),
                   history=budget.networth_history(12), accounts=budget.accounts(),
                   invest=degiro.latest(), invest_history=degiro.history())
+
+
+@app.post("/vermogen/kinderen")
+def worth_allocate(request: Request, key: str = Form(...), product: str = Form(""), who: str = Form(""),
+                   quantity: str = Form("")):
+    try:
+        degiro.allocate(key, product, who, degiro.parse_num(quantity) or 0)
+    except ValueError as e:
+        return go(request, "vermogen", str(e))
+    return go(request, "vermogen", f"Toegekend aan {who.strip()}")
+
+
+@app.post("/vermogen/kinderen/{alloc_id}/verwijder")
+def worth_allocate_delete(request: Request, alloc_id: int):
+    degiro.remove_allocation(alloc_id)
+    return go(request, "vermogen", "Toekenning verwijderd")
 
 
 @app.post("/vermogen/degiro")

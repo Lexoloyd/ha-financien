@@ -572,3 +572,12 @@ main > * { min-width: 0; }
 .stats > div { flex: 1 1 0; }
 .stats dd { white-space: nowrap; }
 .stats dd .small { display: block; }
+.pos .alloc { display: flex; align-items: center; gap: var(--space-2xs); margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-ink-2); }
+.pos .alloc .ic { width: 1rem; height: 1rem; }
+.pos .alloc form { margin-left: auto; }
+.alloc-add { margin-top: var(--space-2xs); }
+.alloc-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: var(--space-xs); align-items: end; }
+.alloc-form label { margin-top: 0; }
+@media (max-width: 30rem) { .alloc-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .alloc-form button { grid-column: 1 / -1; } }
+.rows .num .row-sub { display: block; text-align: right; }
+.nw { white-space: nowrap; }

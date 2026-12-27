@@ -29,7 +29,21 @@ CREATE TABLE IF NOT EXISTS invest_positions (
     currency TEXT DEFAULT 'EUR',
     value_cents INTEGER NOT NULL
 );
+-- Stuks van een positie die voor (een van) de kinderen zijn. Blijft gelden over uploads heen.
+CREATE TABLE IF NOT EXISTS invest_allocations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    pos_key TEXT NOT NULL,
+    product TEXT DEFAULT '',
+    who TEXT NOT NULL,
+    quantity REAL NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 """
+
+
+def pos_key(p) -> str:
+    """ISIN als die er is, anders de productnaam."""
+    return (p["isin"] or "").strip().upper() or (p["product"] or "").strip().upper()
 
 
 def init() -> None:
@@ -141,13 +155,39 @@ def latest() -> dict | None:
         return None
     positions = db.q("SELECT * FROM invest_positions WHERE snapshot_id = ? ORDER BY value_cents DESC", (snap["id"],))
     total = snap["total_cents"] or 0
+    allocs: dict[str, list] = {}
+    for a in db.q("SELECT * FROM invest_allocations ORDER BY who, id"):
+        allocs.setdefault(a["pos_key"], []).append(dict(a))
+    rows, kids_total, kids_by_who = [], 0, {}
+    for p in positions:
+        p = dict(p)
+        qty = p["quantity"] or 0
+        mine_alloc = allocs.get(pos_key(p), [])
+        left = qty
+        for a in mine_alloc:
+            q = max(0.0, min(a["quantity"], left)) if qty else 0
+            left -= q
+            a["value_cents"] = round(p["value_cents"] * q / qty) if qty else 0
+            kids_total += a["value_cents"]
+            w = kids_by_who.setdefault(a["who"], {"who": a["who"], "value_cents": 0, "items": []})
+            w["value_cents"] += a["value_cents"]
+            w["items"].append({**a, "product": p["product"]})
+        p["allocs"] = mine_alloc
+        p["kids_quantity"] = qty - left if qty else 0
+        p["kids_value"] = sum(a["value_cents"] for a in mine_alloc)
+        p["key"] = pos_key(p)
+        p["pct"] = (100 * p["value_cents"] / total) if total else 0
+        rows.append(p)
     prev = db.q1("SELECT * FROM invest_snapshots WHERE date < ? ORDER BY date DESC LIMIT 1", (snap["date"],))
     deposits = deposits_cents()
     return {
         "date": snap["date"],
         "total": total,
         "cash": snap["cash_cents"] or 0,
-        "positions": [{**dict(p), "pct": (100 * p["value_cents"] / total) if total else 0} for p in positions],
+        "positions": rows,
+        "kids": kids_total,
+        "kids_by_who": sorted(kids_by_who.values(), key=lambda w: w["who"]),
+        "mine": total - kids_total,
         "deposits": deposits,
         "gain": total - deposits if deposits > 0 else None,
         "prev": dict(prev) if prev else None,
@@ -161,5 +201,29 @@ def history() -> list[dict]:
 
 
 def total_cents() -> int:
-    snap = db.q1("SELECT total_cents FROM invest_snapshots ORDER BY date DESC LIMIT 1")
-    return snap["total_cents"] if snap else 0
+    """Jouw deel van de portefeuille (zonder wat voor de kinderen is)."""
+    info = latest()
+    return info["mine"] if info else 0
+
+
+def kids_cents() -> int:
+    info = latest()
+    return info["kids"] if info else 0
+
+
+def allocate(key: str, product: str, who: str, quantity: float) -> None:
+    key, who = key.strip().upper(), who.strip()
+    if not key or not who or quantity <= 0:
+        raise ValueError("Vul in voor wie en hoeveel stuks.")
+    info = latest()
+    pos = next((p for p in (info or {}).get("positions", []) if p["key"] == key), None)
+    if pos and pos["quantity"] and pos["kids_quantity"] + quantity > pos["quantity"] + 1e-9:
+        raise ValueError(f"Je hebt maar {pos['quantity']:g} stuks, waarvan al {pos['kids_quantity']:g} toegekend.")
+    with db.tx() as c:
+        c.execute("INSERT INTO invest_allocations(pos_key, product, who, quantity) VALUES (?,?,?,?)",
+                  (key, product, who, quantity))
+
+
+def remove_allocation(alloc_id: int) -> None:
+    with db.tx() as c:
+        c.execute("DELETE FROM invest_allocations WHERE id = ?", (alloc_id,))
